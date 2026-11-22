@@ -1,12 +1,14 @@
-import { useState } from 'react';
-import { select, useStore, type Selection } from '../store';
+import { useRef, useState } from 'react';
+import { select, setState, useStore, type Selection } from '../store';
 import type { Arrow, Box, Diagram, Model, NodeKind } from '../model/types';
 import { arrowRole, boxNumber, contextArrowRoles, labelOf, rootOf, ROLE_NAME } from '../model/query';
 import { openDiagram } from '../actions';
 import { Icon, KindIcon } from './icons';
 import { KINDS, NOTATIONS } from '../model/notation';
+import { DiagramCodePanel } from './DiagramCodePanel';
 
-type Tab = 'tree' | 'arrows';
+const MIN_WIDTH = 166;
+const MAX_WIDTH = 680;
 
 const WORK_KINDS = new Set<NodeKind>(['activity', 'process', 'uow', 'task']);
 const ICOM_GROUPS = ['I', 'C', 'O', 'M'] as const;
@@ -110,11 +112,16 @@ function ArrowList({ model, diagram, sel }: { model: Model; diagram: Diagram; se
 }
 
 export function Explorer() {
-  const { model, diagramId, sel } = useStore();
-  const [tab, setTab] = useState<Tab>('tree');
+  const { model, diagramId, sel, explorerTab, explorerHidden, documentVersion } = useStore();
+  const [width, setWidth] = useState<number>();
+  const dragOffset = useRef(0);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const root = model.diagrams[rootOf(model, diagramId)];
   const diagram = model.diagrams[diagramId];
+  const hasCode = diagram.notation === 'idef0' || diagram.notation === 'dfd';
+  const tab = !hasCode && explorerTab === 'code' ? 'tree' : explorerTab;
+  const panelWidth = width ?? (tab === 'code' ? 380 : window.innerWidth <= 1180 ? 220 : 252);
+  const resize = (value: number) => setWidth(Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, window.innerWidth * 0.48, value)));
   const topLevel = listed(root);
 
   const toggle = (id: string) => {
@@ -125,16 +132,17 @@ export function Explorer() {
   };
 
   return (
-    <aside className="panel explorer">
+    <aside className="panel explorer" id="explorer" aria-label="Навигация и код диаграммы" hidden={explorerHidden} style={{ width: panelWidth }}>
       <div className="tabs">
-        <button className={tab === 'tree' ? 'on' : ''} onClick={() => setTab('tree')}>
+        <button className={tab === 'tree' ? 'on' : ''} aria-pressed={tab === 'tree'} onClick={() => setState({ explorerTab: 'tree' })}>
           Модель
         </button>
-        <button className={tab === 'arrows' ? 'on' : ''} onClick={() => setTab('arrows')}>
+        <button className={tab === 'arrows' ? 'on' : ''} aria-pressed={tab === 'arrows'} onClick={() => setState({ explorerTab: 'arrows' })}>
           Стрелки <span className="count">{diagram.arrows.length}</span>
         </button>
+        {hasCode && <button className={tab === 'code' ? 'on' : ''} aria-pressed={tab === 'code'} onClick={() => setState({ explorerTab: 'code' })}>Код</button>}
       </div>
-      <div className="panel-scroll">
+      {tab !== 'code' && <div className="panel-scroll">
         {tab === 'tree' && (
           <div className="tree">
             {topLevel.map((b) => (
@@ -144,7 +152,26 @@ export function Explorer() {
           </div>
         )}
         {tab === 'arrows' && <ArrowList model={model} diagram={diagram} sel={sel} />}
-      </div>
+      </div>}
+      <DiagramCodePanel key={documentVersion} visible={tab === 'code' && !explorerHidden} />
+      <div className="explorer-resize" role="separator" tabIndex={0} aria-orientation="vertical"
+        aria-label="Ширина левой панели" aria-controls="explorer" aria-valuemin={MIN_WIDTH}
+        aria-valuemax={MAX_WIDTH} aria-valuenow={Math.round(Math.min(panelWidth, window.innerWidth * 0.48))}
+        title="Изменить ширину панели"
+        onPointerDown={e => {
+          if (e.button !== 0) return;
+          dragOffset.current = e.clientX - e.currentTarget.parentElement!.getBoundingClientRect().width;
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={e => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) resize(e.clientX - dragOffset.current);
+        }}
+        onKeyDown={e => {
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+          e.preventDefault();
+          e.stopPropagation();
+          resize(e.currentTarget.parentElement!.getBoundingClientRect().width + (e.key === 'ArrowLeft' ? -16 : 16));
+        }} />
     </aside>
   );
 }

@@ -19,5 +19,4 @@ export const DANGLING = '#d1453b';
 
 export const snap = (v: number) => Math.round(v / GRID) * GRID;
 
-// К сетке привязывается центр, а не угол: середины сторон ложатся на сетку, и стрелки между блоками разного размера остаются прямыми.
 export const snapBox = (pos: number, size: number) => snap(pos + size / 2) - size / 2;

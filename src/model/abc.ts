@@ -77,7 +77,6 @@ export function abcRows(model: Model): AbcRow[] {
 export function abcCsv(model: Model): string {
   const { centers, currency, timeUnit } = model.abc;
   const quote = (s: string) => `"${s.replace(/"/g, '""')}"`;
-  // Excel выполняет ячейки, начинающиеся с = + - @, как формулы, поэтому такие названия экранируются апострофом.
   const asText = (s: string) => (/^[=+\-@\t\r]/.test(s) ? `'${s}` : s);
   const number = (value: number) => String(round2(value)).replace('.', ',');
 

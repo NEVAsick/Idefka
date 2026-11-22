@@ -92,7 +92,6 @@ export async function save(saveAs = false): Promise<boolean> {
   }
 }
 
-// Черновик в localStorage общий для всех вкладок, поэтому вкладка стирает его, только если сама и записала.
 let draftWritten = false;
 
 export function autosave() {

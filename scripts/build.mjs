@@ -46,7 +46,6 @@ function cacheableFiles(dir, found = []) {
   return found;
 }
 
-// Имя кэша service worker зависит от содержимого сборки: после деплоя браузеры сами подтянут новую версию.
 function contentVersion(files) {
   const hash = crypto.createHash('sha256');
   for (const file of files) hash.update(file).update(fs.readFileSync(path.join(outDir, file)));

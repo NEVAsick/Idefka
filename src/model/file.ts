@@ -159,11 +159,9 @@ export function parseModel(content: string): Model {
   raw.diagrams = Object.fromEntries(Object.entries(raw.diagrams).filter(([, diagram]) => isObject(diagram)));
   if (!raw.roots && !raw.diagrams[raw.root]) throw new Error('В файле нет корневой диаграммы.');
 
-  // Сначала миграции по версиям, затем repair(): файл мог прийти из старой версии или быть поправлен руками.
   if (raw.version < 2) addNotationToDiagrams(raw);
   if (raw.version < 3) splitRootByNotation(raw);
   if (raw.version < 6) migrateToVersion6(raw);
-  // До версии 7 скрытые туннелем стрелки не сохранялись. Для таких файлов список пуст.
   addMissingRoots(raw);
   repair(raw);
   raw.version = VERSION;
@@ -174,16 +172,4 @@ export function parseModel(content: string): Model {
 }
 
 function migrateToVersion6(raw: RawModel) {
-  // Новые поля опциональные, поэтому миграция может быть пустой.
-  // Если хотите явно проставить дефолты для старых файлов — раскомментируйте:
-  /*
-  for (const diagram of Object.values<any>(raw.diagrams)) {
-    for (const box of objects(diagram.boxes)) {
-      if (box.fontSize === undefined) box.fontSize = 13;
-    }
-    for (const arrow of objects(diagram.arrows)) {
-      if (arrow.fontSize === undefined) arrow.fontSize = 11.5;
-    }
-  }
-  */
 }

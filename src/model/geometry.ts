@@ -92,7 +92,6 @@ export function computeAnchors(model: Model, diagram: Diagram): Anchors {
 
       const other = positionOf(end === 'from' ? arrow.to : arrow.from);
       const otherCoord = isVerticalSide(endpoint.side) ? other.y : other.x;
-      // Одноимённые стрелки на одной стороне блока — ветви одного потока, у них общая точка входа или выхода.
       const label = canBranch(diagram.notation) ? labelOf(model, arrow).trim().toLowerCase() : '';
       const group = `${end}|${label || '#' + arrow.id}`;
 
@@ -124,7 +123,6 @@ export function computeAnchors(model: Model, diagram: Diagram): Anchors {
       if (!centered && members.length === 1) {
         const { arrow, end } = members[0];
         const border = end === 'from' ? arrow.to : arrow.from;
-        // Совмещаем порт с близкой закреплённой точкой на рамке, оставляя зазор до соседних портов.
         if (border.t === 'border' && border.fixed && border.side === side && Math.abs(border.at - point[axis]) <= Math.min(GRID, spacing / 3)) {
           point[axis] = border.at;
         }

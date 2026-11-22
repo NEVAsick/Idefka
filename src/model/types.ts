@@ -1,9 +1,5 @@
-// Эти типы и есть формат файла .idef. Поля не переименовывать: старые файлы должны открываться всегда.
-// Меняете структуру — поднимите VERSION и добавьте миграцию в parseModel (file.ts).
-// Метки «cloneapp» здесь и в ключах хранилища браузера остались от прежнего имени проекта:
-// если их сменить, старые файлы перестанут открываться, а черновики и настройки пропадут.
 export const FORMAT = 'cloneapp-model';
-export const VERSION = 7;
+export const VERSION = 8;
 
 export type Side = 'left' | 'top' | 'right' | 'bottom';
 
@@ -49,6 +45,7 @@ export type Endpoint =
 
 export interface Box {
   id: string;
+  codeId?: string;
   kind: NodeKind;
   name: string;
   note: string;
@@ -74,7 +71,6 @@ export interface Box {
   frequency?: number;
   duration?: number;
 
-  // НОВОЕ: размер шрифта для текста внутри блока
   fontSize?: number;
 }
 
@@ -111,6 +107,7 @@ export type Card = '1' | '01' | '1n' | '0n';
 
 export interface Arrow {
   id: string;
+  codeId?: string;
   label: string;
   note: string;
   from: Endpoint;
@@ -133,13 +130,12 @@ export interface Arrow {
   card1?: Card;
   seqY?: number;
 
-  // НОВОЕ:
-  offsetFrom?: number;      // смещение точки входа в блок (from)
-  offsetTo?: number;        // смещение точки выхода из блока (to)
-  labelAnchorRatio?: number; // 0..1 — где на стрелке цепляется "молния"
-  fontSize?: number;         // размер шрифта подписи
-  labelWidth?: number;       // фиксированная ширина плашки
-  labelHeight?: number;      // фиксированная высота плашки
+  offsetFrom?: number;
+  offsetTo?: number;
+  labelAnchorRatio?: number;
+  fontSize?: number;
+  labelWidth?: number;
+  labelHeight?: number;
 }
 
 export type DiagramStatus = 'working' | 'draft' | 'recommended' | 'publication';

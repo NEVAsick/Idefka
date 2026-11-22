@@ -250,8 +250,6 @@ export interface RouteRequest {
   endStub?: number;
 }
 
-// Дейкстра по разреженной сетке из линий, проходящих через края блоков. Состояние — узел плюс направление,
-// поэтому каждый поворот штрафуется (TURN_PENALTY), а usage отталкивает стрелку от уже проложенных чужих линий.
 export function route({ start, startDir, end, endDir, obstacles, usage, group, startStub = STUB, endStub = STUB }: RouteRequest): Pt[] {
   const a = { x: start.x + STEP[startDir].x * startStub, y: start.y + STEP[startDir].y * startStub };
   const b = { x: end.x - STEP[endDir].x * endStub, y: end.y - STEP[endDir].y * endStub };

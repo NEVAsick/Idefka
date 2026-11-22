@@ -59,7 +59,6 @@ function arrowAtPointer(gesture: NewArrowGesture, point: Pt, context: HitContext
   else if (gesture.reconnect) end = reconnectedEnd(arrow, role, point, context, skipArrows);
   else end = resolveEnd(context, role, point, gesture.exclude, skipArrows);
   const candidate: Arrow = { ...arrow, [role]: end };
-  // Старую схему с несколькими конфликтами можно исправлять, отсоединяя по одному концу.
   const detaching = gesture.reconnect && end.t === 'free';
   const invalidRole = !detaching && contextArrowRoles(context.diagram, candidate).get(candidate.id) === 'conflict';
   return { arrow: candidate, invalidRole };
@@ -275,7 +274,6 @@ export function resizeLabel(geometry: ArrowGeom, delta: Pt) {
     if (!arrow) return false;
     arrow.labelWidth = Math.max(1, labelBox.x2 - labelBox.x1 + delta.x);
     arrow.labelHeight = Math.max(1, labelBox.y2 - labelBox.y1 + delta.y);
-    // Угол напротив маркера остаётся на месте даже при переносе строк и смене выравнивания.
     const layout = layoutArrowLabel(points, label, { ...arrow, labelDx: 0, labelDy: 0 });
     arrow.labelDx = labelBox.x1 - layout.labelBox.x1;
     arrow.labelDy = labelBox.y1 - layout.labelBox.y1;
@@ -300,7 +298,6 @@ function reconnectedEnd(arrow: Arrow, role: End, point: Pt, context: HitContext,
   if (end.t !== 'border') return end;
   let at = end.at;
   if (other.t === 'box' && other.side === end.side) {
-    // Перестановка двух стрелок на рамке может поменять их порты на блоке.
     const arrows = diagram.arrows.map((a) => a.id === arrow.id ? { ...a, [role]: end } : a);
     const port = computeAnchors(getState().model, { ...diagram, arrows }).get(arrow.id)?.[otherRole];
     const axis = end.side === 'left' || end.side === 'right' ? 'y' : 'x';

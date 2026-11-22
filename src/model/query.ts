@@ -91,7 +91,6 @@ export function invalidateIndex(model: Model) {
   indexes.delete(model);
 }
 
-// Название граничной стрелки хранится у стрелки родителя, поэтому переименование видно на всех уровнях сразу.
 export function labelOwner(model: Model, arrow: Arrow): Arrow {
   let current = arrow;
   for (let depth = 0; current.parent && depth < MAX_DEPTH; depth++) {
@@ -127,7 +126,6 @@ export function contextEndDirection(end: Extract<Endpoint, { t: 'box' | 'border'
   return source ? 'from' : 'to';
 }
 
-// На A-0 каждая связанная группа стрелок (с учётом ветвей и слияний) несёт одну роль ICOM.
 export function contextArrowRoles(diagram: Diagram, proposed?: Arrow): Map<string, Role | 'conflict'> {
   const roles = new Map<string, Role | 'conflict'>();
   if (!isContext(diagram)) return roles;

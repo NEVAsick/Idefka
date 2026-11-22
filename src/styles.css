@@ -294,7 +294,7 @@ kbd {
 
 .workspace {
   display: grid;
-  grid-template-columns: 252px 1fr 300px;
+  grid-template-columns: auto minmax(0, 1fr) var(--inspector-width, 300px);
   min-height: 0;
 }
 .panel {
@@ -304,7 +304,36 @@ kbd {
   background: var(--panel);
 }
 .explorer {
+  position: relative;
+  min-width: 0;
+  max-width: 48vw;
   border-right: 1px solid var(--line);
+}
+.explorer[hidden] {
+  display: none;
+}
+.workspace > .canvas {
+  grid-column: 2;
+}
+.explorer .tabs {
+  flex-wrap: wrap;
+  column-gap: 0;
+}
+.explorer .tabs button {
+  padding-inline: 6px;
+}
+.explorer-resize {
+  position: absolute;
+  z-index: 2;
+  inset: 0 -3px 0 auto;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.explorer-resize:hover,
+.explorer-resize:focus-visible,
+.explorer-resize:active {
+  background: linear-gradient(to right, transparent 2px, var(--accent) 2px 4px, transparent 4px);
 }
 .inspector {
   border-left: 1px solid var(--line);
@@ -1032,7 +1061,7 @@ kbd {
 
 @media (max-width: 1180px) {
   .workspace {
-    grid-template-columns: 220px 1fr 270px;
+    --inspector-width: 270px;
   }
   .crumb-title {
     display: none;
@@ -1074,6 +1103,71 @@ kbd {
   max-height: calc(100vh - 48px);
   display: flex;
   flex-direction: column;
+}
+.diagram-code {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+  padding: 10px;
+  overflow: auto;
+}
+.diagram-code details {
+  max-height: 35%;
+  overflow: auto;
+}
+.diagram-code summary {
+  cursor: pointer;
+}
+.diagram-code pre {
+  overflow: auto;
+  user-select: text;
+}
+.json-editor {
+  flex: 1;
+  min-height: 100px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--pop);
+  user-select: text;
+}
+.json-editor:focus-within { border-color: var(--accent); }
+.json-editor .cm-editor { height: 100%; }
+.json-editor .cm-editor.cm-focused { outline: none; }
+.json-editor .cm-scroller {
+  overflow: auto;
+  font: 14px/1.5 Consolas, monospace;
+}
+.json-editor .cm-gutters {
+  color: var(--muted);
+  background: var(--panel);
+  border-color: var(--line);
+}
+.json-editor .cm-activeLineGutter,
+.json-editor .cm-activeLine { background: var(--accent-soft); }
+.json-editor .cm-activeLineGutter { color: var(--text); }
+.json-editor .cm-content { caret-color: var(--text); }
+.json-editor .tok-propertyName { color: var(--accent); }
+.json-editor .tok-string { color: var(--icom-i); }
+.json-editor .tok-number, .json-editor .tok-bool { color: var(--icom-m); }
+.json-editor .cm-focused .cm-matchingBracket {
+  outline: 1px solid var(--accent);
+  background: var(--accent-soft);
+}
+.json-editor .cm-focused .cm-nonmatchingBracket { outline: 1px solid var(--danger); }
+.code-position { color: var(--muted); font-variant-numeric: tabular-nums; }
+.diagram-code-error {
+  margin: 0;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+.code-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
 }
 .insp-section-row {
   display: flex;

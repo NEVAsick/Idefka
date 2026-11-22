@@ -24,8 +24,6 @@ const browser = window as unknown as {
   launchQueue?: { setConsumer(consumer: (params: { files: FileHandle[] }) => void): void };
 };
 
-// File System Access API есть только в Chromium: там Ctrl+S пишет прямо в открытый файл.
-// В Firefox и Safari файл открывается через <input type="file">, а сохраняется скачиванием.
 const hasFileAccess = typeof browser.showOpenFilePicker === 'function' && typeof browser.showSaveFilePicker === 'function';
 
 const MODEL_TYPES = [{ description: 'Модель Idefka', accept: { 'application/json': ['.idef', '.json'] } }];

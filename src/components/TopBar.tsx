@@ -163,13 +163,13 @@ function useInstallable() {
 }
 
 interface FileMenuProps {
-  idef0: boolean;
+  notation: Notation;
   recent: string[];
   installable: boolean;
   close: () => void;
 }
 
-function FileMenu({ idef0, recent, installable, close }: FileMenuProps) {
+function FileMenu({ notation, recent, installable, close }: FileMenuProps) {
   const run = (action: () => void) => () => {
     close();
     action();
@@ -189,6 +189,7 @@ function FileMenu({ idef0, recent, installable, close }: FileMenuProps) {
         {item('Открыть…', 'Ctrl+O', openFile)}
         {item('Сохранить', 'Ctrl+S', () => save())}
         {item('Сохранить как…', 'Ctrl+Shift+S', () => save(true))}
+        {(notation === 'idef0' || notation === 'dfd') && item('Код диаграммы…', '', () => setState({ explorerTab: 'code', explorerHidden: false }))}
         {recent.length > 0 && (
           <Separated>
             <div className="menu-label">Недавние</div>
@@ -205,7 +206,7 @@ function FileMenu({ idef0, recent, installable, close }: FileMenuProps) {
           {item('Печать или PDF: эта диаграмма', '', () => printModel(true))}
           {item('Печать или PDF: вся модель', 'Ctrl+P', () => printModel(false))}
         </Separated>
-        {idef0 && <Separated>{item('Стоимостной анализ (ABC)', '', () => setState({ dialog: { kind: 'abc' } }))}</Separated>}
+        {notation === 'idef0' && <Separated>{item('Стоимостной анализ (ABC)', '', () => setState({ dialog: { kind: 'abc' } }))}</Separated>}
         <Separated>
           {item('Горячие клавиши', 'F1', () => setState({ dialog: { kind: 'shortcuts' } }))}
           {item('О программе', '', () => setState({ dialog: { kind: 'about' } }))}
@@ -225,7 +226,7 @@ function FileMenu({ idef0, recent, installable, close }: FileMenuProps) {
 }
 
 export function TopBar() {
-  const { model, diagramId, filePath, dirty, past, future, zoom, showGrid, showFrame, theme } = useStore();
+  const { model, diagramId, filePath, dirty, past, future, zoom, showGrid, showFrame, theme, explorerHidden } = useStore();
   const [menu, setMenu] = useState(false);
   const recent = useRecentFiles(menu);
   const installable = useInstallable();
@@ -238,6 +239,12 @@ export function TopBar() {
         <button className={'tb-btn menu-btn' + (menu ? ' on' : '')} onClick={() => setMenu(!menu)} aria-haspopup="menu">
           <Logo />
           <span>Файл</span>
+        </button>
+        <button className="tb-icon" aria-controls="explorer" aria-expanded={!explorerHidden}
+          aria-label={explorerHidden ? 'Показать левую панель' : 'Скрыть левую панель'}
+          title={explorerHidden ? 'Показать левую панель' : 'Скрыть левую панель'}
+          onClick={() => setState({ explorerHidden: !explorerHidden })}>
+          <Icon.sidebar />
         </button>
         <div className="doc-name" title={filePath ?? 'Файл ещё не сохранён'}>
           <span className="doc-title">{name}</span>
@@ -281,7 +288,7 @@ export function TopBar() {
       </div>
 
       {menu && (
-        <FileMenu idef0={model.diagrams[diagramId]?.notation === 'idef0'} recent={recent} installable={installable} close={() => setMenu(false)} />
+        <FileMenu notation={model.diagrams[diagramId].notation} recent={recent} installable={installable} close={() => setMenu(false)} />
       )}
     </header>
   );

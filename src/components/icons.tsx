@@ -11,6 +11,7 @@ function Glyph({ children, size = 18 }: { children: ReactNode; size?: number }) 
 const glyph = (children: ReactNode, size?: number) => () => <Glyph size={size}>{children}</Glyph>;
 
 export const Icon = {
+  sidebar: glyph(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>),
   select: glyph(<path d="M5 3.5l13 7.2-5.6 1.6-2.5 5.4z" />),
   arrow: glyph(
     <>

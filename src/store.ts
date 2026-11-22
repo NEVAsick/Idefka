@@ -26,6 +26,9 @@ export type DialogState =
 
 export interface State {
   model: Model;
+  documentVersion: number;
+  explorerTab: 'tree' | 'arrows' | 'code';
+  explorerHidden: boolean;
   diagramId: string;
   lastDiagram: Partial<Record<Notation, string>>;
   sel: Selection;
@@ -59,6 +62,9 @@ let savedModel: Model | null = initialModel;
 
 let state: State = {
   model: initialModel,
+  documentVersion: 0,
+  explorerTab: 'tree',
+  explorerHidden: false,
   diagramId: initialModel.roots.idef0,
   lastDiagram: {},
   sel: { boxes: [], arrows: [] },
@@ -110,8 +116,6 @@ function changedModel(change: (model: Model) => unknown): Model | null {
 
 const withHistory = (model: Model) => [...state.past.slice(-HISTORY_LIMIT + 1), model];
 
-// Правка применяется к копии модели, а прежняя модель уходит в историю — отсюда простые undo/redo.
-// coalesceKey склеивает серию быстрых однотипных правок (ввод в поле, сдвиг клавишами) в один шаг отмены.
 export function commit<T>(change: (model: Model) => T, coalesceKey?: string): T | undefined {
   let result: T | undefined;
   const next = changedModel((model) => (result = change(model)));
@@ -189,6 +193,7 @@ export function loadModel(model: Model, filePath: string | null, notation: Notat
   savedModel = model;
   setState({
     model,
+    documentVersion: state.documentVersion + 1,
     diagramId: model.roots[notation],
     lastDiagram: {},
     sel: { boxes: [], arrows: [] },

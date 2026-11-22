@@ -1,5 +1,6 @@
 import type { Arrow, Box, Diagram, Endpoint, LinkKind, Model, NodeKind, Notation, Pt, Side } from './types';
 import { FORMAT, VERSION } from './types';
+import { assignCodeIds } from './codeIds';
 import { AREA, snap, snapBox } from './sheet';
 import { borderPoint, computeAnchors, type Anchors } from './geometry';
 import { diagramOrder, invalidateIndex, isContext, labelOf } from './query';
@@ -40,6 +41,7 @@ export function newModel(name = 'Новая модель', author = ''): Model {
     h: height,
   });
 
+  assignCodeIds(diagrams[roots.idef0]);
   const now = new Date().toISOString();
   return {
     format: FORMAT,
@@ -384,8 +386,6 @@ function borderEndFor(box: Box, side: Side, anchor: Pt | undefined): BorderEnd {
   return { t: 'border', side, at };
 }
 
-// Граничные стрелки дочерней диаграммы — зеркало стрелок родительского блока, связаны через arrow.parent.
-// Недостающие создаются, у существующих меняется только конец на рамке: трассировку пользователя не трогаем.
 function syncChildBoundaries(model: Model, diagram: Diagram, box: Box, getAnchors: () => Anchors) {
   const child = model.diagrams[box.child!];
   const touchesBox = (a: Arrow) => (a.to.t === 'box' && a.to.box === box.id) || (a.from.t === 'box' && a.from.box === box.id);
@@ -446,7 +446,6 @@ function detachMissingEnds(diagram: Diagram) {
 }
 
 function hideTunneledArrows(model: Model) {
-  // Родитель обрабатывается первым: его скрытая стрелка скрывает и своё продолжение ниже.
   for (const id of diagramOrder(model, 'idef0')) {
     const diagram = model.diagrams[id];
     if (!diagram.parent) continue;
@@ -465,7 +464,6 @@ function hideTunneledArrows(model: Model) {
 export function normalize(model: Model) {
   let hasTunnels = false;
   for (const diagram of Object.values(model.diagrams)) {
-    // Ссылки и декомпозицию проверяем по полной модели, включая скрытые ветви.
     if (diagram.tunneledArrows) {
       diagram.arrows = diagram.arrows.concat(diagram.tunneledArrows);
       delete diagram.tunneledArrows;
@@ -476,6 +474,7 @@ export function normalize(model: Model) {
   }
   invalidateIndex(model);
   syncBoundaries(model);
+  for (const diagram of Object.values(model.diagrams)) assignCodeIds(diagram);
   if (hasTunnels) hideTunneledArrows(model);
   invalidateIndex(model);
 }
