@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import type { Arrow, Card, Diagram, Endpoint, LinkKind, Model, Notation, Side } from '../../model/types';
 import { arrowRole, boxNumber, contextArrowRoles, labelInherited, labelOf, labelOwner, ROLE_NAME } from '../../model/query';
 import { uid } from '../../model/ops';
@@ -235,7 +236,7 @@ export function ArrowPanel({ model, diagramId, arrow }: { model: Model; diagramI
   const inherited = owner.id !== arrow.id;
   const fromParentArrow = labelInherited(model, arrow);
   const branching = canBranch(notation);
-  const g = computeGeometry(model, diagram).find((x) => x.id === arrow.id);
+  const g = useMemo(() => computeGeometry(model, diagram).find(item => item.id === arrow.id), [model, diagram, arrow.id]);
   const tunnel = tunnelInfo(diagram, arrow);
   const title = notation === 'idef3' || notation === 'bpmn' ? 'Связь' : NOTATIONS[notation].linkWord;
   const role = arrowRole(arrow, contextArrowRoles(diagram).get(arrow.id));

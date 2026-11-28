@@ -1,149 +1,228 @@
-import type { Arrow, Box, Diagram, Endpoint, Model, NodeKind, Side } from './types';
-import { FORMAT, VERSION } from './types';
-import { normalize } from './ops';
-import { KINDS, NOTATION_LIST } from './notation';
+import { CARDS, linkKinds } from './links';
+import { DIAGRAM_STATUSES, GATEWAYS, JUNCTIONS, KINDS, NOTATIONS, NOTATION_LIST, TRIGGERS } from './notation';
+import { newModel, normalize, uid } from './ops';
 import { AREA } from './sheet';
+import { FORMAT, VERSION, type AbcSettings, type Arrow, type Box, type Diagram, type Endpoint, type EventTrigger, type GatewayType, type JunctionType, type LinkKind, type Model, type Notation, type Pt, type Side } from './types';
+
+type JsonObject = Record<string, unknown>;
+
+const SIDES: Side[] = ['left', 'top', 'right', 'bottom'];
+const STATUSES = DIAGRAM_STATUSES.map(({ value }) => value);
+const CARDINALITIES = CARDS.map(({ value }) => value);
+const JUNCTION_TYPES = Object.keys(JUNCTIONS) as JunctionType[];
+const GATEWAY_TYPES = Object.keys(GATEWAYS) as GatewayType[];
+const EVENT_TRIGGERS = Object.keys(TRIGGERS) as EventTrigger[];
+
+const isObject = (value: unknown): value is JsonObject => value !== null && typeof value === 'object' && !Array.isArray(value);
+const objects = (value: unknown): JsonObject[] => Array.isArray(value) ? value.filter(isObject) : [];
+const string = (value: unknown) => typeof value === 'string' ? value : undefined;
+const text = (value: unknown, fallback = '') => typeof value === 'number' || typeof value === 'boolean' ? String(value) : string(value) ?? fallback;
+const number = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+const positive = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
+const bool = (value: unknown) => typeof value === 'boolean' ? value : undefined;
+const choice = <T extends string>(value: unknown, choices: readonly T[]) => choices.find(option => option === value);
 
 export function serialize(model: Model): string {
   return JSON.stringify(model, null, 2);
 }
 
-type RawModel = any;
-type Raw = Record<string, any>;
-
-const SIDES: Side[] = ['left', 'top', 'right', 'bottom'];
-const STATUSES = ['working', 'draft', 'recommended', 'publication'];
-
-const isObject = (value: unknown): value is Raw => !!value && typeof value === 'object' && !Array.isArray(value);
-const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
-const asText = (value: unknown) => (typeof value === 'string' ? value : value == null ? '' : String(value));
-const objects = (value: unknown): Raw[] => (Array.isArray(value) ? value.filter(isObject) : []);
-
-function addNotationToDiagrams(raw: RawModel) {
-  for (const diagram of Object.values<any>(raw.diagrams)) {
-    diagram.notation ??= 'idef0';
-    for (const box of objects(diagram.boxes)) box.kind ??= 'activity';
-  }
+function readPoint(value: unknown): Pt | undefined {
+  if (!isObject(value)) return;
+  const x = number(value.x);
+  const y = number(value.y);
+  if (x !== undefined && y !== undefined) return { x, y };
 }
 
-function splitRootByNotation(raw: RawModel) {
-  const rootNotation = raw.diagrams[raw.root]?.notation ?? 'idef0';
-  raw.roots = { [rootNotation]: raw.root };
-  delete raw.root;
+function readEndpoint(value: unknown): Endpoint {
+  const fallback = { t: 'free', x: AREA.x + 40, y: AREA.y + 40 } as const;
+  if (!isObject(value)) return fallback;
+  const side = choice(value.side, SIDES);
+  if (value.t === 'box' && typeof value.box === 'string' && side) return { t: 'box', box: value.box, side };
+  const at = number(value.at);
+  if (value.t === 'border' && side && at !== undefined) return { t: 'border', side, at, fixed: bool(value.fixed) };
+  const point = readPoint(value);
+  if (point && value.t === 'tap' && typeof value.arrow === 'string') return { t: 'tap', arrow: value.arrow, ...point };
+  return point ? { t: 'free', ...point } : fallback;
 }
 
-function addMissingRoots(raw: RawModel) {
-  if (!isObject(raw.roots)) raw.roots = {};
-  for (const notation of NOTATION_LIST) {
-    if (raw.roots[notation] && raw.diagrams[raw.roots[notation]]) continue;
-    const id = `root-${notation}-${Math.random().toString(36).slice(2, 8)}`;
-    raw.diagrams[id] = { id, notation, status: 'working', boxes: [], arrows: [] };
-    raw.roots[notation] = id;
-  }
-}
-
-function repairEndpoint(end: unknown): Endpoint {
-  const free: Endpoint = { t: 'free', x: AREA.x + 40, y: AREA.y + 40 };
-  if (!isObject(end)) return free;
-  if (end.t === 'box' && typeof end.box === 'string' && SIDES.includes(end.side)) return end as Endpoint;
-  if (end.t === 'border' && SIDES.includes(end.side) && isNumber(end.at)) return end as Endpoint;
-  if (end.t === 'tap' && typeof end.arrow === 'string' && isNumber(end.x) && isNumber(end.y)) return end as Endpoint;
-  if (isNumber(end.x) && isNumber(end.y)) return { t: 'free', x: end.x, y: end.y };
-  return free;
-}
-
-function repairBox(box: Raw, index: number): Box {
-  if (typeof box.kind !== 'string' || !Object.hasOwn(KINDS, box.kind)) box.kind = 'activity';
-  const info = KINDS[box.kind as NodeKind];
-  if (typeof box.id !== 'string' || !box.id) box.id = `box-${index}-${Math.random().toString(36).slice(2, 8)}`;
-  box.name = asText(box.name);
-  box.note = asText(box.note);
-  box.w = isNumber(box.w) && box.w > 0 ? box.w : info.w;
-  box.h = isNumber(box.h) && box.h > 0 ? box.h : info.h;
-  box.x = isNumber(box.x) ? box.x : AREA.x + 40;
-  box.y = isNumber(box.y) ? box.y : AREA.y + 40;
-  if (box.child !== undefined && typeof box.child !== 'string') delete box.child;
-  if (box.fontSize !== undefined && (!isNumber(box.fontSize) || box.fontSize <= 0)) delete box.fontSize;
-  return box as Box;
-}
-
-function repairArrow(arrow: Raw, index: number): Arrow {
-  if (typeof arrow.id !== 'string' || !arrow.id) arrow.id = `arrow-${index}-${Math.random().toString(36).slice(2, 8)}`;
-  arrow.label = asText(arrow.label);
-  arrow.note = asText(arrow.note);
-  arrow.from = repairEndpoint(arrow.from);
-  arrow.to = repairEndpoint(arrow.to);
-  if (arrow.parent !== undefined && typeof arrow.parent !== 'string') delete arrow.parent;
-  if (arrow.route !== undefined && !(Array.isArray(arrow.route) && arrow.route.every((p: unknown) => isObject(p) && isNumber(p.x) && isNumber(p.y)))) delete arrow.route;
-  if (arrow.offsetFrom !== undefined && !isNumber(arrow.offsetFrom)) delete arrow.offsetFrom;
-  if (arrow.offsetTo !== undefined && !isNumber(arrow.offsetTo)) delete arrow.offsetTo;
-  if (arrow.labelAnchorRatio !== undefined && (!isNumber(arrow.labelAnchorRatio) || arrow.labelAnchorRatio < 0 || arrow.labelAnchorRatio > 1)) {
-    delete arrow.labelAnchorRatio;
-  }
-  if (arrow.fontSize !== undefined && (!isNumber(arrow.fontSize) || arrow.fontSize <= 0)) delete arrow.fontSize;
-  if (arrow.labelWidth !== undefined && (!isNumber(arrow.labelWidth) || arrow.labelWidth <= 0)) delete arrow.labelWidth;
-  if (arrow.labelHeight !== undefined && (!isNumber(arrow.labelHeight) || arrow.labelHeight <= 0)) delete arrow.labelHeight;
-  return arrow as Arrow;
-}
-
-function repairDiagram(diagram: Raw, id: string): Diagram {
-  diagram.id = id;
-  if (!NOTATION_LIST.includes(diagram.notation)) diagram.notation = 'idef0';
-  if (!STATUSES.includes(diagram.status)) diagram.status = 'working';
-  if (diagram.parent !== undefined && !(isObject(diagram.parent) && typeof diagram.parent.diagram === 'string' && typeof diagram.parent.box === 'string')) {
-    delete diagram.parent;
-  }
-  diagram.boxes = objects(diagram.boxes).map(repairBox);
-  diagram.arrows = objects(diagram.arrows).map(repairArrow);
-  if (diagram.tunneledArrows !== undefined) diagram.tunneledArrows = objects(diagram.tunneledArrows).map(repairArrow);
-  return diagram as Diagram;
-}
-
-function repair(raw: RawModel) {
-  const meta = isObject(raw.meta) ? raw.meta : {};
-  raw.meta = { name: 'Модель', author: '', purpose: '', viewpoint: '', created: '', modified: '', ...meta };
-  for (const key of Object.keys(raw.meta)) raw.meta[key] = asText(raw.meta[key]);
-
-  const abc = isObject(raw.abc) ? raw.abc : {};
-  raw.abc = { currency: '₽', timeUnit: 'ч', centers: [], show: false, ...abc };
-  raw.abc.centers = objects(abc.centers);
-  for (const center of raw.abc.centers) {
-    center.id = asText(center.id);
-    center.name = asText(center.name);
-    center.note = asText(center.note);
-  }
-
-  for (const [id, diagram] of Object.entries<Raw>(raw.diagrams)) repairDiagram(diagram, id);
-  unlinkBrokenDecompositions(raw);
-}
-
-function unlinkBrokenDecompositions(raw: RawModel) {
-  const diagrams: Record<string, Diagram> = raw.diagrams;
-  const roots = new Set<string>(Object.values(raw.roots));
-  const reached = new Set<string>();
-
-  const visit = (id: string) => {
-    reached.add(id);
-    for (const box of diagrams[id].boxes) {
-      if (!box.child) continue;
-      const child = diagrams[box.child];
-      const linkedBack = child?.parent?.diagram === id && child.parent.box === box.id;
-      if (!linkedBack || reached.has(box.child) || roots.has(box.child)) delete box.child;
-      else visit(box.child);
+function readBox(value: JsonObject, notation: Notation): Box {
+  const kinds = NOTATIONS[notation].kinds;
+  const kind = choice(value.kind, kinds) ?? kinds[0];
+  const { w, h } = KINDS[kind];
+  const costs: [string, number][] = [];
+  if (isObject(value.costs)) {
+    for (const [id, amount] of Object.entries(value.costs)) {
+      const cost = number(amount);
+      if (cost !== undefined) costs.push([id, cost]);
     }
-  };
-
-  for (const id of roots) {
-    delete diagrams[id].parent;
-    visit(id);
   }
-  for (const [id, diagram] of Object.entries(diagrams)) {
-    if (reached.has(id)) continue;
+  return {
+    id: string(value.id) || uid('b'),
+    codeId: string(value.codeId),
+    kind,
+    name: text(value.name),
+    note: text(value.note),
+    x: number(value.x) ?? AREA.x + 40,
+    y: number(value.y) ?? AREA.y + 40,
+    w: positive(value.w) ?? w,
+    h: positive(value.h) ?? h,
+    child: string(value.child),
+    junction: choice(value.junction, JUNCTION_TYPES),
+    sync: bool(value.sync),
+    trigger: choice(value.trigger, EVENT_TRIGGERS),
+    gateway: choice(value.gateway, GATEWAY_TYPES),
+    stereotype: string(value.stereotype),
+    attrs: string(value.attrs),
+    ops: string(value.ops),
+    keys: string(value.keys),
+    squiggleTo: string(value.squiggleTo),
+    costs: costs.length ? Object.fromEntries(costs) : undefined,
+    frequency: number(value.frequency),
+    duration: number(value.duration),
+    fontSize: positive(value.fontSize),
+  };
+}
+
+function readRoute(value: unknown): Pt[] | undefined {
+  if (!Array.isArray(value)) return;
+  const points = value.map(readPoint);
+  return points.every(point => point !== undefined) ? points : undefined;
+}
+
+function readArrow(value: JsonObject, links: LinkKind[]): Arrow {
+  const labelAnchorRatio = number(value.labelAnchorRatio);
+  return {
+    id: string(value.id) || uid('a'),
+    codeId: string(value.codeId),
+    label: text(value.label),
+    note: text(value.note),
+    from: readEndpoint(value.from),
+    to: readEndpoint(value.to),
+    parent: string(value.parent),
+    link: choice(value.link, links),
+    bidir: bool(value.bidir),
+    tunnel: bool(value.tunnel),
+    color: string(value.color),
+    squiggle: bool(value.squiggle),
+    route: readRoute(value.route),
+    labelDx: number(value.labelDx),
+    labelDy: number(value.labelDy),
+    mult0: string(value.mult0),
+    mult1: string(value.mult1),
+    card0: choice(value.card0, CARDINALITIES),
+    card1: choice(value.card1, CARDINALITIES),
+    seqY: number(value.seqY),
+    offsetFrom: number(value.offsetFrom),
+    offsetTo: number(value.offsetTo),
+    labelAnchorRatio: labelAnchorRatio !== undefined && labelAnchorRatio >= 0 && labelAnchorRatio <= 1 ? labelAnchorRatio : undefined,
+    fontSize: positive(value.fontSize),
+    labelWidth: positive(value.labelWidth),
+    labelHeight: positive(value.labelHeight),
+  };
+}
+
+function readDiagram(value: JsonObject, id: string, notationHint?: Notation): Diagram {
+  const notation = choice(value.notation, NOTATION_LIST) ?? notationHint ?? 'idef0';
+  const parent = isObject(value.parent) ? value.parent : {};
+  const links = linkKinds(notation);
+  return {
+    id,
+    notation,
+    parent: typeof parent.diagram === 'string' && typeof parent.box === 'string' ? { diagram: parent.diagram, box: parent.box } : undefined,
+    status: choice(value.status, STATUSES) ?? 'working',
+    boxes: objects(value.boxes).map(box => readBox(box, notation)),
+    arrows: objects(value.arrows).map(arrow => readArrow(arrow, links)),
+    tunneledArrows: Array.isArray(value.tunneledArrows) ? objects(value.tunneledArrows).map(arrow => readArrow(arrow, links)) : undefined,
+  };
+}
+
+function declaredRoots(value: JsonObject, diagrams: Map<string, JsonObject>) {
+  const roots = isObject(value.roots) ? value.roots : {};
+  const ids = new Map<Notation, string>();
+  for (const notation of NOTATION_LIST) {
+    const id = roots[notation];
+    if (typeof id === 'string' && diagrams.has(id)) ids.set(notation, id);
+  }
+  const legacyRoot = typeof value.root === 'string' ? diagrams.get(value.root) : undefined;
+  if (!ids.size && legacyRoot && typeof value.root === 'string') {
+    ids.set(choice(legacyRoot.notation, NOTATION_LIST) ?? 'idef0', value.root);
+  }
+  return ids;
+}
+
+function completeRoots(declared: Map<Notation, string>, diagrams: Map<string, Diagram>): Model['roots'] {
+  let defaults: Model | undefined;
+  const roots = {} as Model['roots'];
+  for (const notation of NOTATION_LIST) {
+    const declaredId = declared.get(notation);
+    const root = declaredId === undefined ? undefined : diagrams.get(declaredId);
+    if (root?.notation === notation) {
+      roots[notation] = root.id;
+      continue;
+    }
+    const existing = [...diagrams.values()].find(diagram => diagram.notation === notation && !diagram.parent);
+    if (existing) {
+      roots[notation] = existing.id;
+      continue;
+    }
+    defaults ??= newModel();
+    const id = defaults.roots[notation];
+    diagrams.set(id, defaults.diagrams[id]);
+    roots[notation] = id;
+  }
+  return roots;
+}
+
+function repairDecompositions(roots: Model['roots'], diagrams: Map<string, Diagram>) {
+  const pending = Object.values(roots).map(id => diagrams.get(id)!);
+  const reached = new Set(pending.map(diagram => diagram.id));
+  for (const root of pending) delete root.parent;
+  while (pending.length) {
+    const diagram = pending.pop()!;
+    for (const box of diagram.boxes) {
+      if (!box.child) continue;
+      const child = diagrams.get(box.child);
+      if (
+        !child || reached.has(child.id) || child.notation !== diagram.notation ||
+        child.parent?.diagram !== diagram.id || child.parent.box !== box.id
+      ) {
+        delete box.child;
+        continue;
+      }
+      reached.add(child.id);
+      pending.push(child);
+    }
+  }
+  for (const diagram of diagrams.values()) {
+    if (reached.has(diagram.id)) continue;
+    delete diagram.parent;
     for (const box of diagram.boxes) delete box.child;
   }
 }
 
-function parseJson(content: string): RawModel {
+function readMeta(value: unknown): Model['meta'] {
+  const meta = isObject(value) ? value : {};
+  return {
+    name: text(meta.name, 'Модель'),
+    author: text(meta.author),
+    purpose: text(meta.purpose),
+    viewpoint: text(meta.viewpoint),
+    created: text(meta.created),
+    modified: text(meta.modified),
+  };
+}
+
+function readAbc(value: unknown): AbcSettings {
+  const abc = isObject(value) ? value : {};
+  return {
+    currency: text(abc.currency, '₽'),
+    timeUnit: text(abc.timeUnit, 'ч'),
+    show: bool(abc.show) ?? false,
+    centers: objects(abc.centers).map(center => ({ id: text(center.id) || uid('c'), name: text(center.name), note: text(center.note) })),
+  };
+}
+
+function parseJson(content: string): unknown {
   try {
     return JSON.parse(content);
   } catch {
@@ -154,22 +233,22 @@ function parseJson(content: string): RawModel {
 export function parseModel(content: string): Model {
   const raw = parseJson(content);
   if (!isObject(raw) || raw.format !== FORMAT) throw new Error('Это не файл модели Idefka.');
-  if (typeof raw.version !== 'number' || raw.version > VERSION) throw new Error('Файл создан более новой версией Idefka. Обновите страницу.');
+  if (typeof raw.version !== 'number' || !Number.isInteger(raw.version) || raw.version < 0) throw new Error('В файле модели указана некорректная версия.');
+  if (raw.version > VERSION) throw new Error('Файл создан более новой версией Idefka. Обновите страницу.');
   if (!isObject(raw.diagrams)) throw new Error('В файле нет диаграмм.');
-  raw.diagrams = Object.fromEntries(Object.entries(raw.diagrams).filter(([, diagram]) => isObject(diagram)));
-  if (!raw.roots && !raw.diagrams[raw.root]) throw new Error('В файле нет корневой диаграммы.');
+  const source = new Map(Object.entries(raw.diagrams).filter((entry): entry is [string, JsonObject] => isObject(entry[1])));
+  if (!source.size) throw new Error('В файле нет диаграмм.');
 
-  if (raw.version < 2) addNotationToDiagrams(raw);
-  if (raw.version < 3) splitRootByNotation(raw);
-  if (raw.version < 6) migrateToVersion6(raw);
-  addMissingRoots(raw);
-  repair(raw);
-  raw.version = VERSION;
+  const declared = declaredRoots(raw, source);
+  const hints = new Map([...declared].map(([notation, id]) => [id, notation]));
+  const diagrams = new Map([...source].map(([id, value]) => [id, readDiagram(value, id, hints.get(id))]));
+  const roots = completeRoots(declared, diagrams);
+  repairDecompositions(roots, diagrams);
 
-  const model = raw as Model;
+  const model: Model = {
+    format: FORMAT, version: VERSION, roots, diagrams: Object.fromEntries(diagrams),
+    meta: readMeta(raw.meta), abc: readAbc(raw.abc),
+  };
   normalize(model);
   return model;
-}
-
-function migrateToVersion6(raw: RawModel) {
 }

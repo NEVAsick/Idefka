@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Arrow, Box } from '../../model/types';
 import type { Choice } from '../../model/notation';
 import { commit } from '../../store';
@@ -55,9 +55,29 @@ export function editArrow(diagramId: string, arrowId: string, change: (arrow: Ar
   }, coalesceKey);
 }
 
-export function parseNumber(text: string) {
-  const value = parseFloat(text.replace(',', '.').replace(/\s/g, ''));
-  return isFinite(value) ? value : 0;
+function readDecimal(text: string): number | undefined {
+  const normalized = text.replace(/\s/g, '').replace(',', '.');
+  if (!normalized) return 0;
+  if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(normalized)) return;
+  const value = Number(normalized);
+  if (Number.isFinite(value)) return value;
+}
+
+export function DecimalInput({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      inputMode="decimal"
+      value={draft ?? value}
+      onBlur={() => setDraft(null)}
+      onChange={event => {
+        const text = event.currentTarget.value;
+        setDraft(text);
+        const next = readDecimal(text);
+        if (next !== undefined && next !== value) onChange(next);
+      }}
+    />
+  );
 }
 
 const COLORS: { color?: string; title: string }[] = [

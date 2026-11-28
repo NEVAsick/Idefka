@@ -23,10 +23,10 @@ function childActivities(model: Model, box: Box): Box[] {
 }
 
 function ownCost(model: Model, box: Box): Cost {
-  const byCenter: Record<string, number> = {};
+  const byCenter: Record<string, number> = Object.create(null);
   let total = 0;
   for (const center of model.abc.centers) {
-    const value = box.costs?.[center.id] ?? 0;
+    const value = box.costs && Object.hasOwn(box.costs, center.id) ? box.costs[center.id] : 0;
     byCenter[center.id] = value;
     total += value;
   }
@@ -37,7 +37,7 @@ export function costOf(model: Model, box: Box, depth = 0): Cost {
   const children = depth < 40 ? childActivities(model, box) : [];
   if (!children.length) return ownCost(model, box);
 
-  const byCenter: Record<string, number> = {};
+  const byCenter: Record<string, number> = Object.create(null);
   let total = 0;
   let duration = 0;
   for (const child of children) {

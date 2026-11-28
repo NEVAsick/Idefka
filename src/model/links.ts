@@ -55,6 +55,12 @@ export const LINKS: Partial<Record<Notation, Choice<LinkKind>[]>> = {
   ],
 };
 
+export function linkKinds(notation: Notation): LinkKind[] {
+  const kinds = LINKS[notation]?.map(({ value }) => value) ?? [];
+  if (notation === 'sequence') kinds.push('anchor');
+  return kinds;
+}
+
 function kindAt(diagram: Diagram, end: Endpoint): NodeKind | undefined {
   if (end.t !== 'box') return undefined;
   return diagram.boxes.find((b) => b.id === end.box)?.kind;

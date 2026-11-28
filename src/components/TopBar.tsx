@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { redo, setState, undo, useStore, type ThemePref } from '../store';
+import { hasCodeDrafts, redo, setState, undo, useStore, type ThemePref } from '../store';
 import { diagramOrder, diagramPath, diagramTitle, nodeOf } from '../model/query';
 import { NOTATIONS, NOTATION_TABS } from '../model/notation';
 import type { Model, Notation } from '../model/types';
@@ -189,7 +189,7 @@ function FileMenu({ notation, recent, installable, close }: FileMenuProps) {
         {item('Открыть…', 'Ctrl+O', openFile)}
         {item('Сохранить', 'Ctrl+S', () => save())}
         {item('Сохранить как…', 'Ctrl+Shift+S', () => save(true))}
-        {(notation === 'idef0' || notation === 'dfd') && item('Код диаграммы…', '', () => setState({ explorerTab: 'code', explorerHidden: false }))}
+        {item('Код диаграммы…', '', () => setState({ explorerTab: 'code', explorerHidden: false }))}
         {recent.length > 0 && (
           <Separated>
             <div className="menu-label">Недавние</div>
@@ -226,17 +226,20 @@ function FileMenu({ notation, recent, installable, close }: FileMenuProps) {
 }
 
 export function TopBar() {
-  const { model, diagramId, filePath, dirty, past, future, zoom, showGrid, showFrame, theme, explorerHidden } = useStore();
+  const state = useStore();
+  const { model, diagramId, filePath, dirty, past, future, zoom, showGrid, showFrame, theme, explorerHidden, inspectorHidden } = state;
+  const pendingCode = hasCodeDrafts(state);
   const [menu, setMenu] = useState(false);
   const recent = useRecentFiles(menu);
   const installable = useInstallable();
   const name = fileName(filePath) ?? model.meta.name ?? 'Без имени';
   const ThemeIcon = THEME_ICON[theme];
+  const inspectorLabel = inspectorHidden ? 'Показать панель свойств' : 'Скрыть панель свойств';
 
   return (
     <header className="topbar">
       <div className="tb-left">
-        <button className={'tb-btn menu-btn' + (menu ? ' on' : '')} onClick={() => setMenu(!menu)} aria-haspopup="menu">
+        <button className={'tb-btn menu-btn' + (menu ? ' on' : '')} onClick={() => setMenu(!menu)} aria-haspopup="menu" aria-label="Файл">
           <Logo />
           <span>Файл</span>
         </button>
@@ -248,7 +251,7 @@ export function TopBar() {
         </button>
         <div className="doc-name" title={filePath ?? 'Файл ещё не сохранён'}>
           <span className="doc-title">{name}</span>
-          {dirty && <span className="dirty-dot" title="Есть несохранённые изменения" />}
+          {(dirty || pendingCode) && <span className="dirty-dot" title={pendingCode ? 'Есть неприменённые правки JSON' : 'Есть несохранённые изменения'} />}
         </div>
         <div className="tb-group">
           <button className="tb-icon" data-tip="Отменить  Ctrl+Z" disabled={!past.length} onClick={undo}>
@@ -285,6 +288,10 @@ export function TopBar() {
             <ThemeIcon />
           </button>
         </div>
+        <button className="tb-icon inspector-toggle" aria-controls="inspector" aria-expanded={!inspectorHidden}
+          aria-label={inspectorLabel} title={inspectorLabel} onClick={() => setState({ inspectorHidden: !inspectorHidden })}>
+          <Icon.rightSidebar />
+        </button>
       </div>
 
       {menu && (

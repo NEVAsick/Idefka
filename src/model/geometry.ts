@@ -84,11 +84,13 @@ export function computeAnchors(model: Model, diagram: Diagram): Anchors {
     return { x: end.x, y: end.y };
   };
 
-  const itemsBySide = new Map<string, SideItem[]>();
+  const itemsBySide = new Map<string, { box: Box; side: Side; items: SideItem[] }>();
   for (const arrow of diagram.arrows) {
     for (const end of ['from', 'to'] as End[]) {
       const endpoint = arrow[end];
-      if (endpoint.t !== 'box' || !boxes.has(endpoint.box)) continue;
+      if (endpoint.t !== 'box') continue;
+      const box = boxes.get(endpoint.box);
+      if (!box) continue;
 
       const other = positionOf(end === 'from' ? arrow.to : arrow.from);
       const otherCoord = isVerticalSide(endpoint.side) ? other.y : other.x;
@@ -96,19 +98,21 @@ export function computeAnchors(model: Model, diagram: Diagram): Anchors {
       const group = `${end}|${label || '#' + arrow.id}`;
 
       const key = `${endpoint.box}|${endpoint.side}`;
-      const items = itemsBySide.get(key) ?? [];
-      items.push({ arrow, end, group, otherCoord });
-      itemsBySide.set(key, items);
+      const item = { arrow, end, group, otherCoord };
+      const entry = itemsBySide.get(key);
+      if (entry) entry.items.push(item);
+      else itemsBySide.set(key, { box, side: endpoint.side, items: [item] });
     }
   }
 
   const anchors: Anchors = new Map();
-  for (const [key, items] of itemsBySide) {
-    const [boxId, side] = key.split('|') as [string, Side];
-    const box = boxes.get(boxId)!;
-
+  for (const { box, side, items } of itemsBySide.values()) {
     const groups = new Map<string, SideItem[]>();
-    for (const item of items) groups.set(item.group, [...(groups.get(item.group) ?? []), item]);
+    for (const item of items) {
+      const members = groups.get(item.group);
+      if (members) members.push(item);
+      else groups.set(item.group, [item]);
+    }
 
     const ordered = [...groups.entries()]
       .map(([group, members]) => ({ group, members, coord: members.reduce((sum, m) => sum + m.otherCoord, 0) / members.length }))

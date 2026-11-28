@@ -93,7 +93,8 @@ export function useSpaceHeld() {
       setHeld(value);
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || isTyping(e)) return;
+      if (e.code !== 'Space' || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || getState().dialog) return;
+      if (isTyping(e) || (e.target as Element | null)?.closest?.('button, a[href], summary')) return;
       update(true);
       e.preventDefault();
     };
@@ -102,9 +103,12 @@ export function useSpaceHeld() {
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    const releaseSpace = () => update(false);
+    window.addEventListener('blur', releaseSpace);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', releaseSpace);
     };
   }, []);
 

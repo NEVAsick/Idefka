@@ -34,7 +34,7 @@ function IssuesPopup({ issues, notationName, currentId, close }: { issues: Issue
         </div>
         <div className="issues-list">
           {issues.map((issue, i) => (
-            <button key={i} className={'issue' + (issue.diagram === currentId ? ' here' : '')} onClick={() => goToIssue(issue)}>
+            <button key={i} className={'issue' + (issue.diagram === currentId ? ' here' : '')} onClick={() => { goToIssue(issue); close(); }}>
               {issue.text}
             </button>
           ))}
@@ -45,7 +45,7 @@ function IssuesPopup({ issues, notationName, currentId, close }: { issues: Issue
 }
 
 function issuesLabel(total: number, here: number) {
-  if (!total) return 'Модель соответствует правилам';
+  if (!total) return 'В этой нотации нет замечаний';
   return `Замечаний: ${total}${here ? ` (здесь ${here})` : ''}`;
 }
 
@@ -75,7 +75,7 @@ export function StatusBar() {
         Диаграмм {notation.short}: {diagramOrder(model, diagram.notation).length}
       </span>
       <span className="sb-grow" />
-      <button className={'sb-issues' + (issues.length ? ' has' : ' ok')} onClick={() => setOpen(!open)}>
+      <button className={'sb-issues' + (issues.length ? ' has' : ' ok')} aria-expanded={open && issues.length > 0} onClick={() => issues.length > 0 && setOpen(!open)}>
         {issues.length ? <Icon.warn /> : <Icon.check />}
         {issuesLabel(issues.length, here)}
       </button>

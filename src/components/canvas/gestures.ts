@@ -106,11 +106,15 @@ function keepOnSheet(diagram: Diagram, gesture: MoveGesture, delta: Pt): Pt {
 
 function shiftBoxes(diagram: Diagram, gesture: MoveGesture, wanted: Pt) {
   const delta = keepOnSheet(diagram, gesture, wanted);
+  let moved = false;
   for (const box of diagram.boxes) {
     const from = gesture.origin[box.id];
     if (!from) continue;
-    const x = isContainer(box.kind) ? snap(from.x + delta.x) : snapBox(from.x + delta.x, box.w);
-    const y = isContainer(box.kind) ? snap(from.y + delta.y) : snapBox(from.y + delta.y, box.h);
+    const previousX = box.x;
+    const previousY = box.y;
+    const align = isContainer(box.kind) ? snap : snapBox;
+    const x = delta.x === 0 ? from.x : align(from.x + delta.x, box.w);
+    const y = delta.y === 0 ? from.y : align(from.y + delta.y, box.h);
     box.x = clamp(x, AREA.x + 4, AREA.x + AREA.w - box.w - 4);
     box.y = clamp(y, AREA.y + 4, AREA.y + AREA.h - box.h - 4);
 
@@ -118,6 +122,7 @@ function shiftBoxes(diagram: Diagram, gesture: MoveGesture, wanted: Pt) {
       const lifeline = lifelineOf(diagram, box);
       if (lifeline && !gesture.origin[lifeline.id]) box.x = lifeline.x + lifeline.w / 2 - box.w / 2;
     }
+    if (box.x !== previousX || box.y !== previousY) moved = true;
   }
 
   for (const arrow of diagram.arrows) {
@@ -125,8 +130,15 @@ function shiftBoxes(diagram: Diagram, gesture: MoveGesture, wanted: Pt) {
     if (startY === undefined || arrow.from.t !== 'box') continue;
     const sourceId = arrow.from.box;
     const source = diagram.boxes.find((b) => b.id === sourceId);
-    if (source && gesture.origin[source.id]) arrow.seqY = startY + (source.y - gesture.origin[source.id].y);
+    if (source && gesture.origin[source.id]) {
+      const y = startY + (source.y - gesture.origin[source.id].y);
+      if (y !== arrow.seqY) {
+        arrow.seqY = y;
+        moved = true;
+      }
+    }
   }
+  if (!moved) return false;
 }
 
 export function moveBoxes(gesture: MoveGesture, delta: Pt) {
@@ -140,10 +152,11 @@ export function nudgeBoxes(selectedIds: string[], delta: Pt) {
 }
 
 function stepFit(start: number, change: number, min: number, max: number, step: number) {
-  let value = start + Math.round(change / step) * step;
-  while (value < min) value += step;
-  while (value > max && value - step >= min) value -= step;
-  return value;
+  const first = Math.ceil((min - start) / step);
+  const last = Math.floor((max - start) / step);
+  if (last < first) return min;
+  const steps = clamp(Math.round(change / step), first, last);
+  return clamp(start + steps * step, min, max);
 }
 
 export function resizeBox(gesture: Extract<Gesture, { kind: 'resize' }>, delta: Pt) {
@@ -152,15 +165,18 @@ export function resizeBox(gesture: Extract<Gesture, { kind: 'resize' }>, delta: 
     if (!box) return false;
     const minWidth = KINDS[box.kind].minW ?? 72;
     const minHeight = KINDS[box.kind].minH ?? 32;
-    const maxWidth = AREA.x + AREA.w - box.x - 4;
-    const maxHeight = AREA.y + AREA.h - box.y - 4;
-    if (isContainer(box.kind)) {
-      box.w = clamp(snap(gesture.width + delta.x), minWidth, maxWidth);
-      box.h = clamp(snap(gesture.height + delta.y), minHeight, maxHeight);
-    } else {
-      box.w = stepFit(gesture.width, delta.x, minWidth, maxWidth, GRID * 2);
-      box.h = stepFit(gesture.height, delta.y, minHeight, maxHeight, GRID * 2);
-    }
+    const maxWidth = Math.max(minWidth, AREA.x + AREA.w - box.x - 4);
+    const maxHeight = Math.max(minHeight, AREA.y + AREA.h - box.y - 4);
+    const container = isContainer(box.kind);
+    const width = container
+      ? clamp(snap(gesture.width + delta.x), minWidth, maxWidth)
+      : stepFit(gesture.width, delta.x, minWidth, maxWidth, GRID * 2);
+    const height = container
+      ? clamp(snap(gesture.height + delta.y), minHeight, maxHeight)
+      : stepFit(gesture.height, delta.y, minHeight, maxHeight, GRID * 2);
+    if (width === box.w && height === box.h) return false;
+    box.w = width;
+    box.h = height;
   });
 }
 

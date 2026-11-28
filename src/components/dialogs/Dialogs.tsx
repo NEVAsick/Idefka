@@ -38,17 +38,23 @@ function UnsavedChanges({ dialog, modelName }: { dialog: UnsavedDialog; modelNam
   return (
     <>
       <h2>Сохранить изменения?</h2>
-      <p className="modal-text">В модели «{modelName}» есть несохранённые изменения.</p>
+      <p className="modal-text">
+        {dialog.hasCodeDrafts
+          ? 'В модели «' + modelName + '» есть черновик JSON. Нажмите «Отмена» и примените правки во вкладке «Код», чтобы сохранить их в файл.'
+          : 'В модели «' + modelName + '» есть несохранённые изменения.'}
+      </p>
       <div className="modal-actions">
-        <button className="btn" onClick={() => dialog.resolve('cancel')}>
+        <button className="btn" autoFocus={dialog.hasCodeDrafts} onClick={() => dialog.resolve('cancel')}>
           Отмена
         </button>
         <button className="btn" onClick={() => dialog.resolve('discard')}>
           Не сохранять
         </button>
-        <button className="btn primary" autoFocus onClick={() => dialog.resolve('save')}>
-          Сохранить
-        </button>
+        {!dialog.hasCodeDrafts && (
+          <button className="btn primary" autoFocus onClick={() => dialog.resolve('save')}>
+            Сохранить
+          </button>
+        )}
       </div>
     </>
   );

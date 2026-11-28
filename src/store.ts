@@ -16,11 +16,17 @@ export interface Editing {
   id: string;
 }
 
+export interface CodeDraft {
+  base: string;
+  text: string;
+  error?: string;
+}
+
 export type DialogState =
   | { kind: 'decompose'; boxId: string }
   | { kind: 'new' }
   | { kind: 'abc' }
-  | { kind: 'unsaved'; resolve: (answer: 'save' | 'discard' | 'cancel') => void }
+  | { kind: 'unsaved'; hasCodeDrafts: boolean; resolve: (answer: 'save' | 'discard' | 'cancel') => void }
   | { kind: 'about' }
   | { kind: 'shortcuts' };
 
@@ -29,6 +35,8 @@ export interface State {
   documentVersion: number;
   explorerTab: 'tree' | 'arrows' | 'code';
   explorerHidden: boolean;
+  inspectorHidden: boolean;
+  codeDrafts: ReadonlyMap<string, CodeDraft>;
   diagramId: string;
   lastDiagram: Partial<Record<Notation, string>>;
   sel: Selection;
@@ -47,7 +55,7 @@ export interface State {
   zoom: number;
 }
 
-type Prefs = Partial<Pick<State, 'theme' | 'showGrid' | 'showFrame'>>;
+type Prefs = Partial<Pick<State, 'theme' | 'showGrid' | 'showFrame' | 'inspectorHidden'>>;
 
 const PREFS_KEY = 'cloneapp:prefs';
 const HISTORY_LIMIT = 300;
@@ -65,6 +73,8 @@ let state: State = {
   documentVersion: 0,
   explorerTab: 'tree',
   explorerHidden: false,
+  inspectorHidden: prefs.inspectorHidden ?? false,
+  codeDrafts: new Map(),
   diagramId: initialModel.roots.idef0,
   lastDiagram: {},
   sel: { boxes: [], arrows: [] },
@@ -89,7 +99,7 @@ export const getState = () => state;
 
 export function setState(patch: Partial<State>) {
   state = { ...state, ...patch };
-  if ('theme' in patch || 'showGrid' in patch || 'showFrame' in patch) savePrefs();
+  if ('theme' in patch || 'showGrid' in patch || 'showFrame' in patch || 'inspectorHidden' in patch) savePrefs();
   listeners.forEach((listener) => listener());
 }
 
@@ -100,6 +110,20 @@ export function subscribe(listener: () => void) {
 
 export function useStore(): State {
   return useSyncExternalStore(subscribe, getState, getState);
+}
+
+export function hasCodeDrafts({ model, codeDrafts }: Pick<State, 'model' | 'codeDrafts'>): boolean {
+  for (const id of codeDrafts.keys()) {
+    if (Object.hasOwn(model.diagrams, id)) return true;
+  }
+  return false;
+}
+
+export function setCodeDraft(id: string, draft?: CodeDraft) {
+  const drafts = new Map(state.codeDrafts);
+  if (draft) drafts.set(id, draft);
+  else if (!drafts.delete(id)) return;
+  setState({ codeDrafts: drafts });
 }
 
 let lastCoalesce: { key: string; time: number } | null = null;
@@ -191,11 +215,14 @@ export function markUnsaved() {
 
 export function loadModel(model: Model, filePath: string | null, notation: Notation = 'idef0') {
   savedModel = model;
+  lastCoalesce = null;
+  gestureStart = null;
   setState({
     model,
     documentVersion: state.documentVersion + 1,
     diagramId: model.roots[notation],
     lastDiagram: {},
+    codeDrafts: new Map(),
     sel: { boxes: [], arrows: [] },
     filePath,
     dirty: false,
@@ -228,6 +255,7 @@ function loadPrefs(): Prefs {
       theme: THEMES.includes(saved.theme) ? saved.theme : undefined,
       showGrid: typeof saved.showGrid === 'boolean' ? saved.showGrid : undefined,
       showFrame: typeof saved.showFrame === 'boolean' ? saved.showFrame : undefined,
+      inspectorHidden: typeof saved.inspectorHidden === 'boolean' ? saved.inspectorHidden : undefined,
     };
   } catch {
     return {};
@@ -235,9 +263,9 @@ function loadPrefs(): Prefs {
 }
 
 function savePrefs() {
-  const { theme, showGrid, showFrame } = state;
+  const { theme, showGrid, showFrame, inspectorHidden } = state;
   try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ theme, showGrid, showFrame }));
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ theme, showGrid, showFrame, inspectorHidden }));
   } catch {
     return;
   }

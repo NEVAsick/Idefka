@@ -98,6 +98,7 @@ kbd {
 
 .app {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 44px 1fr 28px;
   height: 100%;
 }
@@ -309,11 +310,20 @@ kbd {
   max-width: 48vw;
   border-right: 1px solid var(--line);
 }
-.explorer[hidden] {
+.panel[hidden] {
   display: none;
+}
+.workspace.inspector-hidden {
+  --inspector-width: 0px;
 }
 .workspace > .canvas {
   grid-column: 2;
+}
+.workspace > .inspector {
+  grid-column: 3;
+}
+.inspector-toggle {
+  flex: none;
 }
 .explorer .tabs {
   flex-wrap: wrap;
@@ -1124,6 +1134,9 @@ kbd {
   overflow: auto;
   user-select: text;
 }
+.diagram-code details .btn {
+  margin-top: 4px;
+}
 .json-editor {
   flex: 1;
   min-height: 100px;
@@ -1152,12 +1165,38 @@ kbd {
 .json-editor .tok-propertyName { color: var(--accent); }
 .json-editor .tok-string { color: var(--icom-i); }
 .json-editor .tok-number, .json-editor .tok-bool { color: var(--icom-m); }
+.json-editor .cm-tooltip {
+  border-color: var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--pop);
+  box-shadow: var(--pop-shadow);
+}
+.json-editor .cm-tooltip-autocomplete ul li[aria-selected="true"] {
+  color: var(--text);
+  background: var(--accent-soft);
+}
+.json-editor .cm-line:has(.cm-lintRange-error, .cm-lintPoint-error) {
+  background: color-mix(in srgb, var(--danger) 9%, transparent);
+}
 .json-editor .cm-focused .cm-matchingBracket {
   outline: 1px solid var(--accent);
   background: var(--accent-soft);
 }
 .json-editor .cm-focused .cm-nonmatchingBracket { outline: 1px solid var(--danger); }
 .code-position { color: var(--muted); font-variant-numeric: tabular-nums; }
+.code-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+.code-problem {
+  color: var(--danger);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .diagram-code-error {
   margin: 0;
   color: var(--danger);
@@ -1361,6 +1400,59 @@ kbd {
 @media (max-width: 1280px) {
   .ntab span {
     display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .app {
+    grid-template-rows: auto 1fr 28px;
+  }
+  .topbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 3px 8px;
+    padding-block: 4px;
+  }
+  .tb-left {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .tb-right {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 4px;
+  }
+  .notation-tabs {
+    grid-column: 1 / -1;
+    justify-self: center;
+    flex-wrap: wrap;
+  }
+  .ntab {
+    padding-inline: 8px;
+  }
+  .statusbar {
+    gap: 8px;
+  }
+  .issues-pop {
+    width: min(420px, calc(100vw - 16px));
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar .doc-name,
+  .topbar .menu-btn > span {
+    display: none;
+  }
+  .topbar .tb-left {
+    gap: 4px;
+  }
+  .topbar .tb-icon {
+    width: 28px;
+  }
+  .topbar .zoom-val {
+    min-width: 42px;
+  }
+  .topbar .tb-group {
+    gap: 0;
   }
 }
 

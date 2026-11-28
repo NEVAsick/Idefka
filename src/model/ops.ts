@@ -410,6 +410,7 @@ function syncChildBoundaries(model: Model, diagram: Diagram, box: Box, getAnchor
     if (!childArrow) {
       childArrow = { id: uid('a'), label: '', note: '', parent: parentArrow.id, from: incoming ? border : free, to: incoming ? free : border };
       child.arrows.push(childArrow);
+      invalidateIndex(model);
     } else if (incoming) {
       childArrow.from = border;
     } else {
@@ -419,7 +420,8 @@ function syncChildBoundaries(model: Model, diagram: Diagram, box: Box, getAnchor
 }
 
 function syncBoundaries(model: Model) {
-  for (const diagram of Object.values(model.diagrams)) {
+  for (const id of diagramOrder(model)) {
+    const diagram = model.diagrams[id];
     if (!BOUNDARY_NOTATIONS.includes(diagram.notation)) continue;
     const decomposed = diagram.boxes.filter((b) => b.child && model.diagrams[b.child]);
     if (!decomposed.length) continue;

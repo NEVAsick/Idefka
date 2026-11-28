@@ -112,14 +112,12 @@ function ArrowList({ model, diagram, sel }: { model: Model; diagram: Diagram; se
 }
 
 export function Explorer() {
-  const { model, diagramId, sel, explorerTab, explorerHidden, documentVersion } = useStore();
+  const { model, diagramId, sel, explorerTab: tab, explorerHidden, documentVersion } = useStore();
   const [width, setWidth] = useState<number>();
   const dragOffset = useRef(0);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const root = model.diagrams[rootOf(model, diagramId)];
   const diagram = model.diagrams[diagramId];
-  const hasCode = diagram.notation === 'idef0' || diagram.notation === 'dfd';
-  const tab = !hasCode && explorerTab === 'code' ? 'tree' : explorerTab;
   const panelWidth = width ?? (tab === 'code' ? 380 : window.innerWidth <= 1180 ? 220 : 252);
   const resize = (value: number) => setWidth(Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, window.innerWidth * 0.48, value)));
   const topLevel = listed(root);
@@ -140,7 +138,7 @@ export function Explorer() {
         <button className={tab === 'arrows' ? 'on' : ''} aria-pressed={tab === 'arrows'} onClick={() => setState({ explorerTab: 'arrows' })}>
           Стрелки <span className="count">{diagram.arrows.length}</span>
         </button>
-        {hasCode && <button className={tab === 'code' ? 'on' : ''} aria-pressed={tab === 'code'} onClick={() => setState({ explorerTab: 'code' })}>Код</button>}
+        <button className={tab === 'code' ? 'on' : ''} aria-pressed={tab === 'code'} onClick={() => setState({ explorerTab: 'code' })}>Код</button>
       </div>
       {tab !== 'code' && <div className="panel-scroll">
         {tab === 'tree' && (

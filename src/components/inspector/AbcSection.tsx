@@ -1,7 +1,7 @@
 import type { Box, Model } from '../../model/types';
 import { costOf, formatMoney } from '../../model/abc';
 import { setState } from '../../store';
-import { editBox, Field, parseNumber } from './controls';
+import { DecimalInput, editBox, Field } from './controls';
 
 export function AbcSection({ model, diagramId, box }: { model: Model; diagramId: string; box: Box }) {
   const cost = costOf(model, box);
@@ -19,13 +19,13 @@ export function AbcSection({ model, diagramId, box }: { model: Model; diagramId:
 
       <div className="two-cols">
         <Field label="Частота">
-          <input inputMode="decimal" value={box.frequency ?? 1} onChange={(e) => edit((b) => (b.frequency = parseNumber(e.target.value)), 'freq')} />
+          <DecimalInput value={box.frequency ?? 1} onChange={value => edit(target => { target.frequency = value; }, 'frequency')} />
         </Field>
         <Field label={`Длительность, ${timeUnit}`}>
           {cost.computed ? (
             <input value={String(Math.round(cost.duration * 100) / 100)} readOnly className="readonly" />
           ) : (
-            <input inputMode="decimal" value={box.duration ?? 0} onChange={(e) => edit((b) => (b.duration = parseNumber(e.target.value)), 'dur')} />
+            <DecimalInput value={box.duration ?? 0} onChange={value => edit(target => { target.duration = value; }, 'duration')} />
           )}
         </Field>
       </div>
@@ -37,10 +37,9 @@ export function AbcSection({ model, diagramId, box }: { model: Model; diagramId:
           {cost.computed ? (
             <input readOnly className="readonly" value={formatMoney(cost.byCenter[center.id] ?? 0, currency)} />
           ) : (
-            <input
-              inputMode="decimal"
-              value={box.costs?.[center.id] ?? 0}
-              onChange={(e) => edit((b) => (b.costs = { ...(b.costs ?? {}), [center.id]: parseNumber(e.target.value) }), 'cost' + center.id)}
+            <DecimalInput
+              value={cost.byCenter[center.id] ?? 0}
+              onChange={value => edit(target => { target.costs = { ...target.costs, [center.id]: value }; }, 'cost' + center.id)}
             />
           )}
         </Field>

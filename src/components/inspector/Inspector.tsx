@@ -46,9 +46,10 @@ function PanelBody() {
   return <DiagramPanel model={model} diagramId={diagramId} />;
 }
 
-export function Inspector() {
+export function Inspector({ hidden }: { hidden: boolean }) {
   return (
-    <aside className="panel inspector" onKeyDown={(e) => e.key === 'Escape' && (e.target as HTMLElement).blur()}>
+    <aside className="panel inspector" id="inspector" aria-label="Панель свойств" hidden={hidden}
+      onKeyDown={e => e.key === 'Escape' && (e.target as HTMLElement).blur()}>
       <div className="panel-scroll insp">
         <PanelBody />
       </div>

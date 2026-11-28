@@ -1,6 +1,6 @@
 import { getState, redo, select, setState, undo } from './store';
 import { GRID } from './model/sheet';
-import { NOTATIONS } from './model/notation';
+import { KINDS, NOTATIONS } from './model/notation';
 import { decomposeSelected, deleteSelection, goUp, newFile, openDiagram, openFile, printModel, save } from './actions';
 import { canvasApi } from './components/canvas/Canvas';
 import { nudgeBoxes } from './components/canvas/gestures';
@@ -56,8 +56,12 @@ function pickNodeKind(code: string) {
 
 function startEditing() {
   const { sel } = getState();
-  if (sel.boxes.length === 1 && !sel.arrows.length) setState({ editing: { kind: 'box', id: sel.boxes[0] } });
-  else if (sel.arrows.length === 1 && !sel.boxes.length) setState({ editing: { kind: 'arrow', id: sel.arrows[0] } });
+  if (sel.boxes.length === 1 && !sel.arrows.length) {
+    const box = currentDiagram().boxes.find(item => item.id === sel.boxes[0]);
+    if (box && !KINDS[box.kind].noName) setState({ editing: { kind: 'box', id: box.id } });
+  } else if (sel.arrows.length === 1 && !sel.boxes.length) {
+    setState({ editing: { kind: 'arrow', id: sel.arrows[0] } });
+  }
 }
 
 function nudgeSelection(code: string, fast: boolean) {
@@ -122,6 +126,7 @@ function fileShortcut(event: KeyboardEvent, ctrl: boolean): Handler | undefined 
 }
 
 export function handleKeyDown(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.isComposing) return;
   const ctrl = event.ctrlKey || event.metaKey;
   const { code } = event;
   const { dialog } = getState();
@@ -145,6 +150,7 @@ export function handleKeyDown(event: KeyboardEvent) {
   if (ctrl && run(event, CTRL_SHORTCUTS[code])) return;
   if (event.altKey && run(event, ALT_SHORTCUTS[code])) return;
   if (ctrl || event.altKey) return;
+  if (code === 'Enter' && (event.target as Element | null)?.closest?.('button, a[href], summary')) return;
 
   if (plainKey(event)) event.preventDefault();
 }

@@ -41,6 +41,7 @@ function reportUnnamed({ diagram, node, report }: Check, kinds: NodeKind[], what
 
 function checkIdef0({ model, diagram, node, report }: Check) {
   const activities = diagram.boxes.filter((b) => b.kind === 'activity');
+  if (!diagram.parent && activities.length !== 1) report('diagram', diagram.id, 'A-0: на контекстной диаграмме должна быть одна работа');
   if (diagram.parent && (activities.length < 3 || activities.length > 6)) {
     report('diagram', diagram.id, `${node}: на диаграмме ${works(activities.length)}, по стандарту — от 3 до 6`);
   }

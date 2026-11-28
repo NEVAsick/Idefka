@@ -2,10 +2,12 @@ interface FileHandle {
   name: string;
   kind: 'file';
   getFile(): Promise<File>;
-  createWritable(): Promise<{ write(data: unknown): Promise<void>; close(): Promise<void> }>;
-  queryPermission?(options: { mode: string }): Promise<string>;
-  requestPermission?(options: { mode: string }): Promise<string>;
+  createWritable(): Promise<{ write(data: unknown): Promise<void>; close(): Promise<void>; abort(): Promise<void> }>;
+  queryPermission?(options: { mode: FileAccessMode }): Promise<string>;
+  requestPermission?(options: { mode: FileAccessMode }): Promise<string>;
 }
+
+type FileAccessMode = 'read' | 'readwrite';
 
 interface RecentFile {
   name: string;
@@ -13,8 +15,12 @@ interface RecentFile {
   t: number;
 }
 
-interface OpenedFile {
+interface SelectedFile {
   name: string;
+  handle: FileHandle | null;
+}
+
+export interface OpenedFile extends SelectedFile {
   content: string;
 }
 
@@ -31,8 +37,9 @@ const RECENT_LIMIT = 8;
 
 let currentHandle: FileHandle | null = null;
 
-export function forgetFile() {
-  currentHandle = null;
+export function setCurrentFile(handle: FileHandle | null) {
+  currentHandle = handle;
+  if (handle) void rememberRecent(handle).catch(() => undefined);
 }
 
 const cancelledByUser = (error: unknown) => (error as { name?: string })?.name === 'AbortError';
@@ -50,35 +57,37 @@ function download(name: string, data: string | Uint8Array, mime: string) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-async function ensureWritable(handle: FileHandle) {
+async function ensureAccess(handle: FileHandle, mode: FileAccessMode) {
   if (!handle.queryPermission) return true;
-  if ((await handle.queryPermission({ mode: 'readwrite' })) === 'granted') return true;
-  return (await handle.requestPermission?.({ mode: 'readwrite' })) === 'granted';
+  if ((await handle.queryPermission({ mode })) === 'granted') return true;
+  return (await handle.requestPermission?.({ mode })) === 'granted';
 }
 
 async function writeTo(handle: FileHandle, data: unknown) {
   const writable = await handle.createWritable();
-  await writable.write(data);
-  await writable.close();
+  try {
+    await writable.write(data);
+    await writable.close();
+  } catch (error) {
+    await writable.abort().catch(() => undefined);
+    throw error;
+  }
 }
 
 async function readHandle(handle: FileHandle): Promise<OpenedFile> {
   const file = await handle.getFile();
-  currentHandle = handle;
-  rememberRecent(handle).catch(() => undefined);
-  return { name: file.name, content: await file.text() };
+  return { name: file.name, content: await file.text(), handle };
 }
 
 function pickWithInput(): Promise<OpenedFile | null> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = '.idef,.json';
-    input.onchange = async () => {
+    input.onchange = () => {
       const file = input.files?.[0];
       if (!file) return resolve(null);
-      currentHandle = null;
-      resolve({ name: file.name, content: await file.text() });
+      file.text().then(content => resolve({ name: file.name, content, handle: null }), reject);
     };
     input.oncancel = () => resolve(null);
     input.click();
@@ -98,22 +107,23 @@ export async function openFileDialog(): Promise<OpenedFile | null> {
   if (!hasFileAccess) return pickWithInput();
   return unlessCancelled(async () => {
     const [handle] = await browser.showOpenFilePicker!({ types: MODEL_TYPES, multiple: false });
-    return readHandle(handle);
+    return handle ? readHandle(handle) : null;
   });
 }
 
-export async function saveModelFile(content: string, saveAs: boolean, suggestedName: string): Promise<string | null> {
+export async function saveModelFile(content: string, saveAs: boolean, suggestedName: string): Promise<SelectedFile | null> {
   const name = `${safeFileName(suggestedName) || 'Модель'}.idef`;
   if (!hasFileAccess) {
     download(name, content, 'application/json');
-    return name;
+    return { name, handle: null };
   }
   return unlessCancelled(async () => {
-    if (!currentHandle || saveAs) currentHandle = await browser.showSaveFilePicker!({ suggestedName: name, types: MODEL_TYPES });
-    if (!(await ensureWritable(currentHandle))) throw new Error('браузер не разрешил запись в файл. Сохраните через «Сохранить как…»');
-    await writeTo(currentHandle, content);
-    rememberRecent(currentHandle).catch(() => undefined);
-    return currentHandle.name;
+    const handle = currentHandle && !saveAs
+      ? currentHandle
+      : await browser.showSaveFilePicker!({ suggestedName: name, types: MODEL_TYPES });
+    if (!(await ensureAccess(handle, 'readwrite'))) throw new Error('браузер не разрешил запись в файл. Сохраните через «Сохранить как…»');
+    await writeTo(handle, content);
+    return { name: handle.name, handle };
   });
 }
 
@@ -146,9 +156,9 @@ export function printHtml(html: string) {
   }, 250);
 }
 
-export function onLaunchFile(open: (file: OpenedFile) => void) {
-  browser.launchQueue?.setConsumer(async ({ files }) => {
-    if (files?.length) open(await readHandle(files[0]));
+export function onLaunchFile(open: (file: OpenedFile) => void, onError: (error: unknown) => void) {
+  browser.launchQueue?.setConsumer(({ files }) => {
+    if (files?.length) void readHandle(files[0]).then(open, onError);
   });
 }
 
@@ -164,21 +174,37 @@ function openDatabase(): Promise<IDBDatabase> {
 async function rememberRecent(handle: FileHandle) {
   if (!hasFileAccess) return;
   const database = await openDatabase();
-  const others = (await recentList()).filter((item) => item.name !== handle.name).slice(0, RECENT_LIMIT - 1);
-  const transaction = database.transaction('recent', 'readwrite');
-  transaction.objectStore('recent').put([{ name: handle.name, handle, t: Date.now() }, ...others], 'list');
-  await new Promise((done) => (transaction.oncomplete = done));
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction('recent', 'readwrite');
+      const store = transaction.objectStore('recent');
+      const request = store.get('list');
+      request.onsuccess = () => {
+        const recent: RecentFile[] = request.result ?? [];
+        const others = recent.filter(item => item.name !== handle.name).slice(0, RECENT_LIMIT - 1);
+        store.put([{ name: handle.name, handle, t: Date.now() }, ...others], 'list');
+      };
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } finally {
+    database.close();
+  }
 }
 
 export async function recentList(): Promise<RecentFile[]> {
   if (!hasFileAccess) return [];
   try {
     const database = await openDatabase();
-    const request = database.transaction('recent', 'readonly').objectStore('recent').get('list');
-    return await new Promise((resolve) => {
-      request.onsuccess = () => resolve(request.result ?? []);
-      request.onerror = () => resolve([]);
-    });
+    try {
+      const request = database.transaction('recent', 'readonly').objectStore('recent').get('list');
+      return await new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result ?? []);
+        request.onerror = () => reject(request.error);
+      });
+    } finally {
+      database.close();
+    }
   } catch {
     return [];
   }
@@ -187,6 +213,6 @@ export async function recentList(): Promise<RecentFile[]> {
 export async function openRecent(name: string): Promise<OpenedFile | null> {
   const recent = (await recentList()).find((item) => item.name === name);
   if (!recent) return null;
-  if (!(await ensureWritable(recent.handle))) return null;
+  if (!(await ensureAccess(recent.handle, 'read'))) return null;
   return readHandle(recent.handle);
 }

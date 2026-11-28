@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { Arrow, Box, Diagram, Endpoint, Model, Pt } from '../../model/types';
 import { AREA, DIAGRAM_FONT, INK, PAPER, SHEET_H, SHEET_W } from '../../model/sheet';
 import type { ArrowGeom } from '../../model/geometry';
@@ -79,7 +80,7 @@ function drawingOrder(diagram: Diagram) {
   return { below: [...containers, ...underArrows], above: overArrows };
 }
 
-export function SheetContent({ model, diagram, geom, showFrame, interactive = false, hiddenLabel }: SheetProps) {
+export const SheetContent = memo(function SheetContent({ model, diagram, geom, showFrame, interactive = false, hiddenLabel }: SheetProps) {
   const arrowById = new Map(diagram.arrows.map((a) => [a.id, a]));
   const boxById = new Map(diagram.boxes.map((b) => [b.id, b]));
   const geomById = new Map(geom.map((g) => [g.id, g]));
@@ -136,4 +137,4 @@ export function SheetContent({ model, diagram, geom, showFrame, interactive = fa
       </g>
     </g>
   );
-}
+});

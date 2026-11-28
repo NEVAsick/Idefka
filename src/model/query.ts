@@ -58,13 +58,20 @@ export function diagramPath(model: Model, diagramId: string): string[] {
 
 export function diagramOrder(model: Model, notation?: Notation): string[] {
   const order: string[] = [];
-  const visit = (id: string) => {
+  const visited = new Set<string>();
+  const notations = notation ? [notation] : NOTATION_LIST;
+  const pending = notations.map(n => model.roots[n]).reverse();
+  while (pending.length) {
+    const id = pending.pop()!;
     const diagram = model.diagrams[id];
-    if (!diagram || order.includes(id)) return;
+    if (!diagram || visited.has(id)) continue;
+    visited.add(id);
     order.push(id);
-    for (const box of diagram.boxes) if (box.child) visit(box.child);
-  };
-  for (const n of notation ? [notation] : NOTATION_LIST) visit(model.roots[n]);
+    for (let index = diagram.boxes.length - 1; index >= 0; index--) {
+      const child = diagram.boxes[index].child;
+      if (child) pending.push(child);
+    }
+  }
   return order;
 }
 
@@ -92,22 +99,41 @@ export function invalidateIndex(model: Model) {
 }
 
 export function labelOwner(model: Model, arrow: Arrow): Arrow {
+  if (!arrow.parent) return arrow;
+  const seen = new Set([arrow.id]);
   let current = arrow;
-  for (let depth = 0; current.parent && depth < MAX_DEPTH; depth++) {
+  while (current.parent && !seen.has(current.parent)) {
     const parent = arrowIndex(model).get(current.parent);
     if (!parent) break;
+    seen.add(parent.arrow.id);
     current = parent.arrow;
   }
   return current;
 }
 
-export function labelOf(model: Model, arrow: Arrow, depth = 0): string {
-  const own = labelOwner(model, arrow).label;
-  if (own.trim() || depth > MAX_DEPTH) return own;
+function labelSource(model: Model, arrow: Arrow): Arrow | undefined {
+  if (arrow.from.t === 'tap') return arrowIndex(model).get(arrow.from.arrow)?.arrow;
+  if (arrow.to.t === 'tap') return arrowIndex(model).get(arrow.to.arrow)?.arrow;
+}
 
-  const tap = arrow.from.t === 'tap' ? arrow.from : arrow.to.t === 'tap' ? arrow.to : null;
-  const source = tap && arrowIndex(model).get(tap.arrow);
-  return source ? labelOf(model, source.arrow, depth + 1) : own;
+export function labelOf(model: Model, arrow: Arrow): string {
+  const firstOwner = labelOwner(model, arrow);
+  if (firstOwner.label.trim()) return firstOwner.label;
+
+  const pending = [arrow];
+  const seen = new Set<string>();
+  while (pending.length) {
+    const current = pending.pop()!;
+    if (seen.has(current.id)) continue;
+    seen.add(current.id);
+    const owner = current === arrow ? firstOwner : labelOwner(model, current);
+    if (owner.label.trim()) return owner.label;
+    const inherited = owner !== current ? labelSource(model, owner) : undefined;
+    const local = labelSource(model, current);
+    if (inherited) pending.push(inherited);
+    if (local) pending.push(local);
+  }
+  return firstOwner.label;
 }
 
 export function labelInherited(model: Model, arrow: Arrow): boolean {

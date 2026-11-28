@@ -1,7 +1,6 @@
 import type { Arrow, Box, Diagram } from './types';
 
 export function assignCodeIds(diagram: Diagram) {
-  if (diagram.notation !== 'idef0' && diagram.notation !== 'dfd') return;
   const elements: (Box | Arrow)[] = [...diagram.boxes, ...diagram.arrows, ...(diagram.tunneledArrows ?? [])];
   const internalIds = new Set(elements.map(item => item.id));
   const used = new Set<string>();

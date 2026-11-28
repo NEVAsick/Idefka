@@ -46,16 +46,16 @@ function cacheableFiles(dir, found = []) {
   return found;
 }
 
-function contentVersion(files) {
-  const hash = crypto.createHash('sha256');
+function contentVersion(files, template) {
+  const hash = crypto.createHash('sha256').update(template);
   for (const file of files) hash.update(file).update(fs.readFileSync(path.join(outDir, file)));
   return pkg.version + '-' + hash.digest('hex').slice(0, 10);
 }
 
 function writeServiceWorker() {
   const files = cacheableFiles(outDir).sort();
-  const version = contentVersion(files);
   const template = fs.readFileSync(path.join(root, 'src', 'sw.template.js'), 'utf8');
+  const version = contentVersion(files, template);
   const urls = JSON.stringify(['./', ...files.map((file) => './' + file)]);
   fs.writeFileSync(path.join(outDir, 'sw.js'), template.replace('__VERSION__', version).replace('__FILES__', urls));
   console.log(`  dist/sw.js  кэш ${version}, файлов: ${files.length}`);

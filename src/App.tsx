@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { getState, subscribe, useStore } from './store';
-import { autosave, openContent, restoreAutosave } from './actions';
+import { getState, hasCodeDrafts, subscribe, toast, useStore } from './store';
+import { autosave, openLaunchedFile, restoreAutosave } from './actions';
 import { onLaunchFile } from './platform';
 import { handleKeyDown } from './shortcuts';
 import { Canvas } from './components/canvas/Canvas';
@@ -22,34 +22,38 @@ function applyTheme() {
 }
 
 function openLaunchedFileOrDraft() {
-  let launched = false;
-  onLaunchFile((file) => {
-    launched = true;
-    openContent(file.content, file.name);
-  });
-  setTimeout(() => {
-    if (!launched) restoreAutosave();
-  }, 0);
+  onLaunchFile(file => { void openLaunchedFile(file); }, error => toast('Не удалось прочитать файл: ' + String(error)));
+  const timer = setTimeout(restoreAutosave, 0);
+  return () => clearTimeout(timer);
 }
 
 function autosaveOnChanges() {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let lastModel = getState().model;
-  return subscribe(() => {
-    const { model } = getState();
-    if (model === lastModel) return;
-    lastModel = model;
+  let previous = getState();
+  const unsubscribe = subscribe(() => {
+    const current = getState();
+    if (current.model === previous.model && current.codeDrafts === previous.codeDrafts) return;
+    previous = current;
     clearTimeout(timer);
     timer = setTimeout(autosave, AUTOSAVE_DELAY_MS);
   });
+  return () => {
+    clearTimeout(timer);
+    unsubscribe();
+  };
 }
 
 function warnBeforeLeaving(event: BeforeUnloadEvent) {
   autosave();
-  if (getState().dirty) {
+  const state = getState();
+  if (state.dirty || hasCodeDrafts(state)) {
     event.preventDefault();
     event.returnValue = '';
   }
+}
+
+function saveWhenHidden() {
+  if (document.hidden) autosave();
 }
 
 export function App() {
@@ -59,35 +63,41 @@ export function App() {
     const scheme = darkScheme();
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('beforeunload', warnBeforeLeaving);
+    document.addEventListener('visibilitychange', saveWhenHidden);
     scheme.addEventListener('change', applyTheme);
-    openLaunchedFileOrDraft();
+    const cancelDraftRestore = openLaunchedFileOrDraft();
     const stopAutosave = autosaveOnChanges();
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('beforeunload', warnBeforeLeaving);
+      document.removeEventListener('visibilitychange', saveWhenHidden);
       scheme.removeEventListener('change', applyTheme);
+      cancelDraftRestore();
       stopAutosave();
     };
   }, []);
 
   useEffect(applyTheme, [state.theme]);
 
-  const title = `${fileName(state.filePath) ?? state.model.meta.name}${state.dirty ? ' •' : ''} — Idefka`;
+  const unsaved = state.dirty || hasCodeDrafts(state);
+  const title = `${fileName(state.filePath) ?? state.model.meta.name}${unsaved ? ' •' : ''} — Idefka`;
   useEffect(() => {
     document.title = title;
   }, [title]);
 
   return (
-    <div className="app">
-      <TopBar />
-      <div className="workspace">
-        <Explorer />
-        <Canvas />
-        <Inspector />
+    <>
+      <div className="app" inert={!!state.dialog}>
+        <TopBar />
+        <div className={state.inspectorHidden ? 'workspace inspector-hidden' : 'workspace'}>
+          <Explorer />
+          <Canvas />
+          <Inspector hidden={state.inspectorHidden} />
+        </div>
+        <StatusBar />
       </div>
-      <StatusBar />
       <Dialogs />
       <Toast />
-    </div>
+    </>
   );
 }
