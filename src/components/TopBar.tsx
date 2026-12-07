@@ -209,6 +209,7 @@ function FileMenu({ notation, recent, installable, close }: FileMenuProps) {
         {notation === 'idef0' && <Separated>{item('Стоимостной анализ (ABC)', '', () => setState({ dialog: { kind: 'abc' } }))}</Separated>}
         <Separated>
           {item('Горячие клавиши', 'F1', () => setState({ dialog: { kind: 'shortcuts' } }))}
+          <a className="menu-item" href="./idef0/" target="_blank" rel="noopener" onClick={close}>Как построить IDEF0</a>
           {item('О программе', '', () => setState({ dialog: { kind: 'about' } }))}
         </Separated>
         {installable && (

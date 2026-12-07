@@ -12,10 +12,11 @@ export interface PathHit {
   point: Pt;
   dir: Dir;
   distance: number;
+  segment: number;
 }
 
 export function projectOnPath(points: Pt[], p: Pt): PathHit {
-  let best: PathHit = { point: points[0], dir: RIGHT, distance: Infinity };
+  let best: PathHit = { point: points[0], dir: RIGHT, distance: Infinity, segment: 0 };
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1];
     const b = points[i];
@@ -26,7 +27,7 @@ export function projectOnPath(points: Pt[], p: Pt): PathHit {
     const distance = Math.hypot(closest.x - p.x, closest.y - p.y);
     if (distance < best.distance) {
       const dir = horizontal ? (b.x >= a.x ? RIGHT : LEFT) : b.y >= a.y ? DOWN : UP;
-      best = { point: { x: Math.round(closest.x), y: Math.round(closest.y) }, dir, distance };
+      best = { point: closest, dir, distance, segment: i - 1 };
     }
   }
   return best;

@@ -11,6 +11,7 @@ import { StatusBar } from './components/StatusBar';
 import { Dialogs, Toast } from './components/dialogs/Dialogs';
 
 const AUTOSAVE_DELAY_MS = 1200;
+const ORDER_EXAMPLE_NAME = 'obrabotka-zakaza.idef';
 const darkScheme = () => window.matchMedia('(prefers-color-scheme: dark)');
 
 function applyTheme() {
@@ -21,10 +22,39 @@ function applyTheme() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', topbarColor || (dark ? '#191d23' : '#f6f7f9'));
 }
 
-function openLaunchedFileOrDraft() {
-  onLaunchFile(file => { void openLaunchedFile(file); }, error => toast('Не удалось прочитать файл: ' + String(error)));
-  const timer = setTimeout(restoreAutosave, 0);
-  return () => clearTimeout(timer);
+async function openRequestedExample(signal: AbortSignal) {
+  const url = new URL(location.href);
+  if (signal.aborted || url.searchParams.get('example') !== 'idef0-order') return;
+
+  const { documentVersion } = getState();
+  try {
+    url.searchParams.delete('example');
+    history.replaceState(history.state, '', url);
+    const response = await fetch('./idef0/' + ORDER_EXAMPLE_NAME, { signal });
+    if (!response.ok) throw new Error(String(response.status));
+    const content = await response.text();
+    const current = getState();
+    if (signal.aborted || current.documentVersion !== documentVersion || current.dialog) return;
+    await openLaunchedFile({ name: ORDER_EXAMPLE_NAME, content, handle: null });
+  } catch {
+    if (!signal.aborted) toast('Не удалось загрузить пример «Обработка заказа».');
+  }
+}
+
+function openInitialDocument() {
+  const example = new AbortController();
+  const timer = setTimeout(() => {
+    restoreAutosave();
+    onLaunchFile(file => {
+      example.abort();
+      void openLaunchedFile(file);
+    }, error => toast('Не удалось прочитать файл: ' + String(error)));
+    void openRequestedExample(example.signal);
+  }, 0);
+  return () => {
+    clearTimeout(timer);
+    example.abort();
+  };
 }
 
 function autosaveOnChanges() {
@@ -65,14 +95,14 @@ export function App() {
     window.addEventListener('beforeunload', warnBeforeLeaving);
     document.addEventListener('visibilitychange', saveWhenHidden);
     scheme.addEventListener('change', applyTheme);
-    const cancelDraftRestore = openLaunchedFileOrDraft();
+    const cancelInitialDocument = openInitialDocument();
     const stopAutosave = autosaveOnChanges();
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('beforeunload', warnBeforeLeaving);
       document.removeEventListener('visibilitychange', saveWhenHidden);
       scheme.removeEventListener('change', applyTheme);
-      cancelDraftRestore();
+      cancelInitialDocument();
       stopAutosave();
     };
   }, []);

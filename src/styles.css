@@ -81,6 +81,14 @@ button:disabled {
   opacity: 0.38;
   cursor: default;
 }
+.editor-intro {
+  max-width: 46rem;
+  margin: 3rem auto;
+  padding-inline: 1.5rem;
+}
+.editor-intro a {
+  color: var(--accent);
+}
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -267,6 +275,8 @@ kbd {
   padding: 0 10px;
   border-radius: 6px;
   text-align: left;
+  color: inherit;
+  text-decoration: none;
 }
 .menu-item span {
   overflow: hidden;

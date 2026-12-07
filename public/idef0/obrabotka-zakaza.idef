@@ -1,0 +1,143 @@
+{
+  "format": "cloneapp-model",
+  "version": 8,
+  "meta": {
+    "name": "Обработка заказа",
+    "purpose": "Показать обработку заказа интернет-магазина от заявки до передачи в доставку.",
+    "viewpoint": "Менеджер интернет-магазина"
+  },
+  "roots": { "idef0": "context" },
+  "diagrams": {
+    "context": {
+      "id": "context",
+      "notation": "idef0",
+      "status": "working",
+      "boxes": [
+        {
+          "id": "order",
+          "kind": "activity",
+          "name": "Обработать заказ",
+          "x": 430,
+          "y": 330,
+          "w": 260,
+          "h": 128,
+          "child": "details"
+        }
+      ],
+      "arrows": [
+        {
+          "id": "customer-request",
+          "label": "Заявка покупателя",
+          "from": { "t": "border", "side": "left", "at": 394 },
+          "to": { "t": "box", "box": "order", "side": "left" },
+          "color": "#167052"
+        },
+        {
+          "id": "order-rules",
+          "label": "Правила обработки заказов",
+          "from": { "t": "border", "side": "top", "at": 560 },
+          "to": { "t": "box", "box": "order", "side": "top" },
+          "color": "#a24c1c"
+        },
+        {
+          "id": "shipment",
+          "label": "Заказ к отправке",
+          "from": { "t": "box", "box": "order", "side": "right" },
+          "to": { "t": "border", "side": "right", "at": 394 },
+          "color": "#2458b0"
+        },
+        {
+          "id": "resources",
+          "label": "Менеджер и складская система",
+          "from": { "t": "border", "side": "bottom", "at": 560 },
+          "to": { "t": "box", "box": "order", "side": "bottom" },
+          "color": "#7242a3"
+        }
+      ]
+    },
+    "details": {
+      "id": "details",
+      "notation": "idef0",
+      "parent": { "diagram": "context", "box": "order" },
+      "status": "working",
+      "boxes": [
+        { "id": "accept", "kind": "activity", "name": "Принять заявку", "x": 142, "y": 340, "w": 180, "h": 108 },
+        { "id": "payment", "kind": "activity", "name": "Подтвердить оплату", "x": 452, "y": 340, "w": 196, "h": 108 },
+        { "id": "pack", "kind": "activity", "name": "Подготовить заказ к отправке", "x": 790, "y": 340, "w": 210, "h": 108 }
+      ],
+      "arrows": [
+        {
+          "id": "child-request",
+          "parent": "customer-request",
+          "from": { "t": "border", "side": "left", "at": 394 },
+          "to": { "t": "box", "box": "accept", "side": "left" },
+          "color": "#167052"
+        },
+        {
+          "id": "child-rules",
+          "parent": "order-rules",
+          "from": { "t": "border", "side": "top", "at": 232 },
+          "to": { "t": "box", "box": "accept", "side": "top" },
+          "color": "#a24c1c"
+        },
+        {
+          "id": "payment-rules",
+          "from": { "t": "tap", "arrow": "child-rules", "x": 232, "y": 222 },
+          "to": { "t": "box", "box": "payment", "side": "top" },
+          "route": [{ "x": 232, "y": 232 }, { "x": 550, "y": 232 }],
+          "color": "#a24c1c"
+        },
+        {
+          "id": "packing-rules",
+          "from": { "t": "tap", "arrow": "payment-rules", "x": 550, "y": 232 },
+          "to": { "t": "box", "box": "pack", "side": "top" },
+          "route": [{ "x": 895, "y": 232 }],
+          "color": "#a24c1c"
+        },
+        {
+          "id": "child-resources",
+          "parent": "resources",
+          "from": { "t": "border", "side": "bottom", "at": 895 },
+          "to": { "t": "box", "box": "pack", "side": "bottom" },
+          "color": "#7242a3"
+        },
+        {
+          "id": "payment-resources",
+          "from": { "t": "tap", "arrow": "child-resources", "x": 895, "y": 565 },
+          "to": { "t": "box", "box": "payment", "side": "bottom" },
+          "route": [{ "x": 895, "y": 555 }, { "x": 550, "y": 555 }],
+          "color": "#7242a3"
+        },
+        {
+          "id": "acceptance-resources",
+          "from": { "t": "tap", "arrow": "payment-resources", "x": 550, "y": 555 },
+          "to": { "t": "box", "box": "accept", "side": "bottom" },
+          "route": [{ "x": 232, "y": 555 }],
+          "color": "#7242a3"
+        },
+        {
+          "id": "accepted-request",
+          "label": "Принятая заявка",
+          "from": { "t": "box", "box": "accept", "side": "right" },
+          "to": { "t": "box", "box": "payment", "side": "left" },
+          "color": "#2458b0"
+        },
+        {
+          "id": "paid-order",
+          "label": "Оплаченный заказ",
+          "from": { "t": "box", "box": "payment", "side": "right" },
+          "to": { "t": "box", "box": "pack", "side": "left" },
+          "color": "#2458b0"
+        },
+        {
+          "id": "child-shipment",
+          "parent": "shipment",
+          "from": { "t": "box", "box": "pack", "side": "right" },
+          "to": { "t": "border", "side": "right", "at": 394 },
+          "labelWidth": 100,
+          "color": "#2458b0"
+        }
+      ]
+    }
+  }
+}

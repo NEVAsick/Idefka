@@ -56,7 +56,10 @@ function writeServiceWorker() {
   const files = cacheableFiles(outDir).sort();
   const template = fs.readFileSync(path.join(root, 'src', 'sw.template.js'), 'utf8');
   const version = contentVersion(files, template);
-  const urls = JSON.stringify(['./', ...files.map((file) => './' + file)]);
+  const directories = files
+    .filter((file) => file.endsWith('/index.html'))
+    .map((file) => './' + path.posix.dirname(file) + '/');
+  const urls = JSON.stringify(['./', ...directories, ...files.map((file) => './' + file)]);
   fs.writeFileSync(path.join(outDir, 'sw.js'), template.replace('__VERSION__', version).replace('__FILES__', urls));
   console.log(`  dist/sw.js  кэш ${version}, файлов: ${files.length}`);
 }

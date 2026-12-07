@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Постройте диаграмму IDEF0 онлайн в бесплатном редакторе Idefka. Разберите пример A-0 и декомпозиции A0, скачайте модель и отредактируйте её в браузере." />
+    <meta name="theme-color" content="#f5f7fb" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta property="og:site_name" content="Idefka" />
+    <meta property="og:title" content="IDEF0 онлайн — редактор диаграмм Idefka" />
+    <meta property="og:description" content="Постройте контекстную диаграмму и декомпозицию в браузере. Начните с готового примера обработки заказа." />
+    <meta property="og:url" content="https://nevasick.github.io/Idefka/idef0/" />
+    <meta property="og:image" content="https://nevasick.github.io/Idefka/idef0/preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Контекстная диаграмма IDEF0 «Обработка заказа» с четырьмя типами стрелок" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <title>IDEF0 онлайн — бесплатный редактор диаграмм | Idefka</title>
+    <link rel="canonical" href="https://nevasick.github.io/Idefka/idef0/" />
+    <link rel="icon" href="../icons/icon-32.png" sizes="32x32" type="image/png" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">К содержанию</a>
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <a class="brand" href="../" aria-label="Idefka — редактор диаграмм">
+          <img src="../icons/icon-192.png" alt="" width="34" height="34" />
+          <span>Idefka</span>
+        </a>
+        <nav class="site-nav" aria-label="Разделы страницы">
+          <a href="#example">Пример</a>
+          <a href="#guide">Как построить</a>
+          <a href="#faq">Вопросы</a>
+        </nav>
+        <a class="header-action" href="../">Открыть редактор</a>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <section class="hero">
+        <div class="wrap hero-layout">
+          <div class="hero-copy">
+            <h1>IDEF0 онлайн</h1>
+            <p class="lead">Создавайте контекстные диаграммы и раскладывайте процессы на отдельные работы в редакторе Idefka.</p>
+            <div class="actions">
+              <a class="button button-primary" href="../">Открыть редактор</a>
+              <a class="button button-secondary" href="#example">Разобрать пример</a>
+            </div>
+            <p class="availability">Бесплатно, в браузере и без регистрации</p>
+          </div>
+
+          <figure class="context figure">
+            <figcaption class="figure-header">
+              <span>Обработка заказа</span>
+              <span class="diagram-code">A-0</span>
+            </figcaption>
+            <div class="context-sheet" role="img" aria-label="Диаграмма A-0. Заявка покупателя входит в блок «Обработать заказ» слева. Правила обработки заказов подаются сверху. Менеджер и складская система подключены снизу. Заказ к отправке выходит справа.">
+              <div class="context-work">
+                <strong>Обработать заказ</strong>
+                <span>A0</span>
+              </div>
+              <div class="connector connector-input"><span>Заявка покупателя</span><i></i></div>
+              <div class="connector connector-control"><span>Правила обработки заказов</span><i></i></div>
+              <div class="connector connector-output"><i></i><span>Заказ к отправке</span></div>
+              <div class="connector connector-mechanism"><i></i><span>Менеджер и складская система</span></div>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <section class="section wrap" id="example" aria-labelledby="example-title">
+        <h2 id="example-title">Разбор диаграммы IDEF0</h2>
+        <p class="section-intro">IDEF0 показывает, из каких работ состоит процесс и что требуется для их выполнения. На контекстной диаграмме A-0 весь процесс показан одним блоком. В примере это обработка заказа интернет-магазина от заявки до передачи в доставку с точки зрения менеджера.</p>
+
+        <dl class="roles">
+          <div class="role role-input">
+            <dt>Вход <span>I</span></dt>
+            <dd>Заявка покупателя поступает слева. Это данные, которые обрабатывает работа.</dd>
+          </div>
+          <div class="role role-control">
+            <dt>Управление <span>C</span></dt>
+            <dd>Правила обработки заказов подаются сверху и задают условия выполнения работы.</dd>
+          </div>
+          <div class="role role-output">
+            <dt>Выход <span>O</span></dt>
+            <dd>Заказ к отправке выходит справа. Это результат работы.</dd>
+          </div>
+          <div class="role role-mechanism">
+            <dt>Механизм <span>M</span></dt>
+            <dd>Менеджер и складская система подключены снизу. Это исполнители и средства работы.</dd>
+          </div>
+        </dl>
+
+        <div class="decomposition">
+          <h3>Декомпозиция A0</h3>
+          <p>В редакторе дважды щёлкните по блоку «Обработать заказ», чтобы перейти к дочерней диаграмме A0. Выход A1 поступает на вход A2, а выход A2 поступает на вход A3. Граничные стрелки сохраняют связь с контекстом.</p>
+          <figure class="figure child-figure">
+            <figcaption class="figure-header">
+              <span>Цепочка работ внутри A0</span>
+              <span class="diagram-code">A0</span>
+            </figcaption>
+            <div class="child-sheet" role="img" aria-label="A1 «Принять заявку» передаёт принятую заявку в A2 «Подтвердить оплату». A2 передаёт оплаченный заказ в A3 «Подготовить заказ к отправке».">
+              <div class="child-work"><strong>Принять заявку</strong><span>A1</span></div>
+              <div class="child-flow"><span>Принятая заявка</span><i></i></div>
+              <div class="child-work"><strong>Подтвердить оплату</strong><span>A2</span></div>
+              <div class="child-flow"><span>Оплаченный заказ</span><i></i></div>
+              <div class="child-work"><strong>Подготовить заказ к отправке</strong><span>A3</span></div>
+            </div>
+          </figure>
+          <div class="actions example-actions">
+            <a class="button button-primary" href="../?example=idef0-order">Открыть пример в редакторе</a>
+            <a class="button button-secondary" href="./obrabotka-zakaza.idef" download>Скачать модель .idef</a>
+          </div>
+          <p class="source">Правила построения описаны в спецификации <a href="https://nvlpubs.nist.gov/nistpubs/Legacy/FIPS/fipspub183.pdf#page=26">IDEF0 (FIPS PUB 183)</a>.</p>
+        </div>
+      </section>
+
+      <section class="section guide" id="guide" aria-labelledby="guide-title">
+        <div class="wrap guide-layout">
+          <div>
+            <h2 id="guide-title">Как построить свою диаграмму</h2>
+            <p class="section-intro">Начните с нового файла или откройте пример и замените работы и стрелки своими.</p>
+          </div>
+          <ol class="steps">
+            <li>
+              <h3>Задайте границы процесса</h3>
+              <p>На диаграмме A-0 переименуйте блок «Основная работа». Назовите его действием, например «Обработать заказ», и определите, где процесс начинается и заканчивается.</p>
+            </li>
+            <li>
+              <h3>Соедините блок с границами листа</h3>
+              <p>Выберите инструмент «Стрелка». Для входа, управления и механизма начните на границе листа и закончите на соответствующей стороне блока. Выход проведите от правой стороны блока к правой границе листа.</p>
+            </li>
+            <li>
+              <h3>Создайте декомпозицию</h3>
+              <p>Выберите блок и нажмите <kbd>D</kbd>. Укажите количество работ, распределите унаследованные стрелки и соедините работы между собой.</p>
+            </li>
+            <li>
+              <h3>Проверьте и сохраните модель</h3>
+              <p>Посмотрите замечания в нижней строке редактора. В меню «Файл» можно сохранить модель в <code>.idef</code>, экспортировать диаграмму в SVG или PNG и сохранить PDF через печать.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section wrap faq" id="faq" aria-labelledby="faq-title">
+        <h2 id="faq-title">Частые вопросы</h2>
+        <div class="questions">
+          <details>
+            <summary>Что означает код I1 возле стрелки?</summary>
+            <p>Код ICOM связывает граничную стрелку с её источником на родительской диаграмме. Буква обозначает роль, а цифра различает стрелки одного типа. I1 обозначает первый вход.</p>
+          </details>
+          <details>
+            <summary>Как открыть скачанную модель?</summary>
+            <p>В редакторе выберите «Файл» → «Открыть…» и укажите файл <code>obrabotka-zakaza.idef</code>. Дерево «Модель» позволяет перейти между A-0 и декомпозицией A0.</p>
+          </details>
+          <details>
+            <summary>Можно ли редактировать диаграмму кодом?</summary>
+            <p>Откройте вкладку «Код» в левой панели редактора. Измените JSON текущей диаграммы и нажмите «Применить», чтобы увидеть изменения на листе.</p>
+          </details>
+          <details>
+            <summary>Работает ли редактор без интернета?</summary>
+            <p>При первом посещении редактор загружает файлы приложения в кэш браузера. После этого Idefka можно открыть без интернета, пока браузер хранит эти файлы.</p>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-inner">
+        <a class="brand" href="../" aria-label="Idefka — редактор диаграмм">
+          <img src="../icons/icon-192.png" alt="" width="30" height="30" />
+          <span>Idefka</span>
+        </a>
+        <a href="https://github.com/nevasick/Idefka">Исходный код на GitHub</a>
+      </div>
+    </footer>
+  </body>
+</html>

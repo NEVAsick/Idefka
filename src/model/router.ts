@@ -20,6 +20,7 @@ export const isHorizontal = (dir: Dir) => dir === RIGHT || dir === LEFT;
 
 export const STUB = 18;
 const BOX_MARGIN = 14;
+const STRAIGHT_CLEARANCE = 4;
 const TURN_PENALTY = 42;
 const OVERLAP_PENALTY = 60;
 const EPS = 0.5;
@@ -43,9 +44,9 @@ export class LineUsage {
     }
   }
 
-  penalty(horizontal: boolean, line: number, from: number, to: number, group: string): number {
+  penalty(horizontal: boolean, line: number, from: number, to: number, group: string, tolerance = 1): number {
     const spans = (horizontal ? this.horizontal : this.vertical).get(Math.round(line)) ?? [];
-    const overlaps = spans.some((s) => s.group !== group && Math.min(to, s.to) - Math.max(from, s.from) > 1);
+    const overlaps = spans.some((s) => s.group !== group && Math.min(to, s.to) - Math.max(from, s.from) > tolerance);
     return overlaps ? OVERLAP_PENALTY : 0;
   }
 
@@ -248,13 +249,45 @@ export interface RouteRequest {
   group: string;
   startStub?: number;
   endStub?: number;
+  join?: boolean;
 }
 
-export function route({ start, startDir, end, endDir, obstacles, usage, group, startStub = STUB, endStub = STUB }: RouteRequest): Pt[] {
-  const a = { x: start.x + STEP[startDir].x * startStub, y: start.y + STEP[startDir].y * startStub };
-  const b = { x: end.x - STEP[endDir].x * endStub, y: end.y - STEP[endDir].y * endStub };
+export function clearVerticalPath(start: Pt, end: Pt, obstacles: Rect[]): boolean {
+  if (start.x !== end.x) return false;
+  const top = Math.min(start.y, end.y);
+  const bottom = Math.max(start.y, end.y);
+  return obstacles.every((box) =>
+    box.y >= bottom || box.y + box.h <= top ||
+    box.x - start.x >= STRAIGHT_CLEARANCE || start.x - (box.x + box.w) >= STRAIGHT_CLEARANCE,
+  );
+}
 
-  const zones: Zone[] = obstacles.map((r) => ({ x1: r.x - BOX_MARGIN, y1: r.y - BOX_MARGIN, x2: r.x + r.w + BOX_MARGIN, y2: r.y + r.h + BOX_MARGIN }));
+export function straightVerticalRoute({ start, startDir, end, endDir, obstacles, usage, group, startStub }: RouteRequest): Pt[] | null {
+  const approachesWork = STEP[endDir].y * (end.y - start.y) > 0;
+  const canStartVertically = startDir === endDir || (startStub === 0 && isHorizontal(startDir));
+  if (!approachesWork || !canStartVertically || !clearVerticalPath(start, end, obstacles)) return null;
+  const top = Math.min(start.y, end.y);
+  const bottom = Math.max(start.y, end.y);
+  if (usage?.penalty(false, start.x, top, bottom, group)) return null;
+  return [start, end];
+}
+
+export function route(request: RouteRequest): Pt[] {
+  const { start, startDir, end, endDir, obstacles, usage, group, startStub = STUB, endStub = STUB, join = false } = request;
+  const direction = STEP[startDir];
+  const forward = (end.x - start.x) * direction.x + (end.y - start.y) * direction.y;
+  const lead = join && forward >= STRAIGHT_CLEARANCE ? Math.min(startStub, forward) : startStub;
+  const a = { x: start.x + direction.x * lead, y: start.y + direction.y * lead };
+  const b = { x: end.x - STEP[endDir].x * endStub, y: end.y - STEP[endDir].y * endStub };
+  const fallback = () => join ? route({ ...request, join: false }) : straightFallback(start, a, b, end, startDir);
+  const endHorizontal = isHorizontal(endDir);
+  const overlapTolerance = join ? EPS : 1;
+
+  const zones: Zone[] = obstacles.map(({ x, y, w, h }) => {
+    const endClearance = Math.max(x - end.x, end.x - x - w, y - end.y, end.y - y - h);
+    const margin = join ? Math.max(STRAIGHT_CLEARANCE, Math.min(BOX_MARGIN, endClearance)) : BOX_MARGIN;
+    return { x1: x - margin, y1: y - margin, x2: x + w + margin, y2: y + h + margin };
+  });
   const min = { x: AREA.x + 6, y: AREA.y + 6 };
   const max = { x: AREA.x + AREA.w - 6, y: AREA.y + AREA.h - 6 };
   const xs = gridLines([a.x, b.x, min.x, max.x, ...zones.flatMap((z) => [z.x1, z.x2])], min.x, max.x, [a.x, b.x]);
@@ -265,7 +298,7 @@ export function route({ start, startDir, end, endDir, obstacles, usage, group, s
   const startRow = ys.indexOf(a.y);
   const goalCol = xs.indexOf(b.x);
   const goalRow = ys.indexOf(b.y);
-  if (startCol < 0 || startRow < 0 || goalCol < 0 || goalRow < 0) return straightFallback(start, a, b, end, startDir);
+  if (startCol < 0 || startRow < 0 || goalCol < 0 || goalRow < 0) return fallback();
 
   const stateOf = (col: number, row: number, dir: Dir) => grid.index(col, row) * 4 + dir;
   const states = xs.length * ys.length * 4;
@@ -285,7 +318,7 @@ export function route({ start, startDir, end, endDir, obstacles, usage, group, s
     const node = state >> 2;
     const col = node % xs.length;
     const row = Math.floor(node / xs.length);
-    if (col === goalCol && row === goalRow) {
+    if (col === goalCol && row === goalRow && (!join || isHorizontal(dir) === endHorizontal)) {
       goal = state;
       break;
     }
@@ -298,14 +331,16 @@ export function route({ start, startDir, end, endDir, obstacles, usage, group, s
       const atGoal = nextCol === goalCol && nextRow === goalRow;
       if (!atGoal && grid.nodeBlocked(nextCol, nextRow)) continue;
       if (grid.stepBlocked(col, row, nextDir)) continue;
-      if (atGoal && nextDir === opposite(endDir)) continue;
+      if (atGoal && (join ? isHorizontal(nextDir) !== endHorizontal : nextDir === opposite(endDir))) continue;
 
       const length = Math.abs(xs[nextCol] - xs[col]) + Math.abs(ys[nextRow] - ys[row]);
       let nextCost = stateCost + length + (nextDir !== dir ? TURN_PENALTY : 0);
       if (usage) {
-        nextCost += isHorizontal(nextDir)
-          ? usage.penalty(true, ys[row], Math.min(xs[col], xs[nextCol]), Math.max(xs[col], xs[nextCol]), group)
-          : usage.penalty(false, xs[col], Math.min(ys[row], ys[nextRow]), Math.max(ys[row], ys[nextRow]), group);
+        const overlap = isHorizontal(nextDir)
+          ? usage.penalty(true, ys[row], Math.min(xs[col], xs[nextCol]), Math.max(xs[col], xs[nextCol]), group, overlapTolerance)
+          : usage.penalty(false, xs[col], Math.min(ys[row], ys[nextRow]), Math.max(ys[row], ys[nextRow]), group, overlapTolerance);
+        if (join && overlap) continue;
+        nextCost += overlap;
       }
       if (atGoal && nextDir !== endDir) nextCost += TURN_PENALTY;
 
@@ -318,7 +353,7 @@ export function route({ start, startDir, end, endDir, obstacles, usage, group, s
     }
   }
 
-  if (goal < 0) return straightFallback(start, a, b, end, startDir);
+  if (goal < 0) return fallback();
 
   const path: Pt[] = [];
   for (let state = goal; state >= 0; state = previous[state]) {

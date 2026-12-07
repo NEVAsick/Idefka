@@ -4,8 +4,8 @@ import { labelInherited, labelOf, ROLE_BY_SIDE, type Role } from './query';
 import { centerAnchored, isContainer } from './notation';
 import { canBranch, linkStyle } from './links';
 import { measure, wrap } from './text';
-import { DOWN, isHorizontal, LEFT, LineUsage, opposite, removeJogs, RIGHT, route, STUB, UP, type Dir } from './router';
-import { projectOnPath, type Bounds } from './path';
+import { clearVerticalPath, DOWN, isHorizontal, LEFT, LineUsage, opposite, removeJogs, RIGHT, route, STUB, straightVerticalRoute, UP, type Dir } from './router';
+import { projectOnPath, type Bounds, type PathHit } from './path';
 
 export const LABEL_SIZE = 11.5;
 export const LABEL_PADDING = 2;
@@ -39,6 +39,7 @@ export type Anchors = Map<string, { from?: Pt; to?: Pt }>;
 const OUTWARD: Record<Side, Dir> = { right: RIGHT, bottom: DOWN, left: LEFT, top: UP };
 const isVerticalSide = (side: Side) => side === 'left' || side === 'right';
 const center = (box: Box): Pt => ({ x: box.x + box.w / 2, y: box.y + box.h / 2 });
+const routingObstacles = (diagram: Diagram): Rect[] => diagram.boxes.filter((box) => box.kind !== 'text' && !isContainer(box.kind));
 
 export function borderPoint(side: Side, at: number): Pt {
   switch (side) {
@@ -74,6 +75,9 @@ interface SideItem {
 }
 
 export function computeAnchors(model: Model, diagram: Diagram): Anchors {
+  const idef0 = diagram.notation === 'idef0';
+  const groupPortsByLabel = !idef0 && canBranch(diagram.notation);
+  let obstacles: Rect[] | undefined;
   const boxes = new Map(diagram.boxes.map((b) => [b.id, b]));
   const positionOf = (end: Endpoint): Pt => {
     if (end.t === 'box') {
@@ -94,7 +98,7 @@ export function computeAnchors(model: Model, diagram: Diagram): Anchors {
 
       const other = positionOf(end === 'from' ? arrow.to : arrow.from);
       const otherCoord = isVerticalSide(endpoint.side) ? other.y : other.x;
-      const label = canBranch(diagram.notation) ? labelOf(model, arrow).trim().toLowerCase() : '';
+      const label = groupPortsByLabel ? labelOf(model, arrow).trim().toLowerCase() : '';
       const group = `${end}|${label || '#' + arrow.id}`;
 
       const key = `${endpoint.box}|${endpoint.side}`;
@@ -127,8 +131,18 @@ export function computeAnchors(model: Model, diagram: Diagram): Anchors {
       if (!centered && members.length === 1) {
         const { arrow, end } = members[0];
         const border = end === 'from' ? arrow.to : arrow.from;
-        if (border.t === 'border' && border.fixed && border.side === side && Math.abs(border.at - point[axis]) <= Math.min(GRID, spacing / 3)) {
-          point[axis] = border.at;
+        if (border.t === 'border' && border.fixed && border.side === side) {
+          let align = Math.abs(border.at - point[axis]) <= Math.min(GRID, spacing / 3);
+          if (!align && idef0 && axis === 'x' && end === 'to' && !arrow.route?.length) {
+            const left = i === 0 ? box.x : box.x + (i + 0.5) * spacing;
+            const right = i === ordered.length - 1 ? box.x + box.w : box.x + (i + 1.5) * spacing;
+            const inset = Math.min(GRID, spacing / 4);
+            if (border.at >= left + inset && border.at <= right - inset) {
+              obstacles ??= routingObstacles(diagram);
+              align = clearVerticalPath(borderPoint(side, border.at), { x: border.at, y: point.y }, obstacles);
+            }
+          }
+          if (align) point[axis] = border.at;
         }
       }
       for (const { arrow, end } of members) anchors.set(arrow.id, { ...anchors.get(arrow.id), [end]: point });
@@ -147,6 +161,13 @@ function endInfo(end: Endpoint, role: End, anchor: Pt | undefined): { point: Pt;
     return { point: borderPoint(end.side, end.at), dir: role === 'from' ? opposite(out) : out };
   }
   return { point: { x: end.x, y: end.y }, dir: null };
+}
+
+function alignBranchStart(path: Pt[], hit: PathHit, x: number): Pt {
+  if (!isHorizontal(hit.dir) || Math.abs(x - hit.point.x) > 2 * GRID) return hit.point;
+  const a = path[hit.segment].x;
+  const b = path[hit.segment + 1].x;
+  return x >= Math.min(a, b) && x <= Math.max(a, b) ? { x, y: hit.point.y } : hit.point;
 }
 
 function guessDir(from: Pt, to: Pt): Dir {
@@ -392,8 +413,7 @@ function tunnelMark(arrow: Arrow, points: Pt[], boxById: Map<string, Box>): Arro
 export function computeGeometry(model: Model, diagram: Diagram): ArrowGeom[] {
   const anchors = computeAnchors(model, diagram);
   const boxById = new Map(diagram.boxes.map((b) => [b.id, b]));
-  const rectOf = (b: Box): Rect => ({ x: b.x, y: b.y, w: b.w, h: b.h });
-  const obstacles = diagram.boxes.filter((b) => b.kind !== 'text' && !isContainer(b.kind)).map(rectOf);
+  const obstacles = routingObstacles(diagram);
 
   const nodes = diagram.boxes.filter((b) => b.kind === 'deployNode' || b.kind === 'device');
   const holds = (outer: Box, inner: Box) => {
@@ -404,7 +424,7 @@ export function computeGeometry(model: Model, diagram: Diagram): ArrowGeom[] {
     if (!nodes.length) return obstacles;
     const ends = [arrow.from, arrow.to].flatMap((e) => (e.t === 'box' && boxById.get(e.box) ? [boxById.get(e.box)!] : []));
     const foreignNodes = nodes.filter((node) => !ends.some((e) => e.id === node.id || holds(node, e)));
-    return obstacles.concat(foreignNodes.map(rectOf));
+    return obstacles.concat(foreignNodes);
   };
 
   const usage = new LineUsage();
@@ -418,14 +438,19 @@ export function computeGeometry(model: Model, diagram: Diagram): ArrowGeom[] {
     const ends = effectiveEnds(arrow, anchor);
     let from = endInfo(ends.from, 'from', anchor?.from);
     let to = endInfo(ends.to, 'to', anchor?.to);
+    const alignVertical = diagram.notation === 'idef0' && ends.to.t === 'box' &&
+      !isVerticalSide(ends.to.side) && !arrow.route?.length;
+    let alignedStart: Pt | undefined;
     let startStub = STUB;
     let endStub = STUB;
     let branch = false;
     let headless = false;
 
     if (ends.from.t === 'tap' && routes.has(ends.from.arrow)) {
-      const hit = projectOnPath(routes.get(ends.from.arrow)!, ends.from);
+      const path = routes.get(ends.from.arrow)!;
+      const hit = projectOnPath(path, ends.from);
       from = { point: hit.point, dir: hit.dir };
+      if (alignVertical) alignedStart = alignBranchStart(path, hit, to.point.x);
       startStub = 0;
       branch = true;
     }
@@ -443,7 +468,7 @@ export function computeGeometry(model: Model, diagram: Diagram): ArrowGeom[] {
 
     const label = labelOf(model, arrow) || linkStyle(arrow.link).stereotype || '';
     const labelKey = canBranch(diagram.notation) ? label.trim().toLowerCase() : '';
-    const group = labelKey ? `L:${labelKey}` : `A:${arrow.id}`;
+    const group = diagram.notation !== 'idef0' && labelKey ? `L:${labelKey}` : `A:${arrow.id}`;
 
     const message = messageCourse(diagram, arrow, boxById);
     if (message) {
@@ -451,11 +476,12 @@ export function computeGeometry(model: Model, diagram: Diagram): ArrowGeom[] {
       endDir = message.endDir;
     }
     const manual = !message && arrow.route?.length ? applyRoute(from.point, startDir, arrow.route, to.point, endDir) : null;
-    const points = atLeastTwo(
-      message?.points ??
-        manual ??
-        route({ start: from.point, startDir, end: to.point, endDir, obstacles: obstaclesFor(arrow), usage, group, startStub, endStub }),
-    );
+    const request = {
+      start: from.point, startDir, end: to.point, endDir,
+      obstacles: obstaclesFor(arrow), usage, group, startStub, endStub, join: diagram.notation === 'idef0' && headless,
+    };
+    const straight = alignVertical && !message ? straightVerticalRoute({ ...request, start: alignedStart ?? request.start }) : null;
+    const points = atLeastTwo(message?.points ?? manual ?? straight ?? route(request));
     if (!message) usage.add(points, group);
     routes.set(arrow.id, points);
 
@@ -468,8 +494,8 @@ export function computeGeometry(model: Model, diagram: Diagram): ArrowGeom[] {
     result.set(arrow.id, {
       id: arrow.id,
       points,
-      startDir,
-      endDir,
+      startDir: straight ? endDir : startDir,
+      endDir: request.join ? guessDir(points[points.length - 2], points[points.length - 1]) : endDir,
       label,
       ...layoutArrowLabel(points, label, arrow),
       showLabel,
