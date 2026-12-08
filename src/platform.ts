@@ -1,10 +1,11 @@
-interface FileHandle {
+export interface FileHandle {
   name: string;
   kind: 'file';
   getFile(): Promise<File>;
   createWritable(): Promise<{ write(data: unknown): Promise<void>; close(): Promise<void>; abort(): Promise<void> }>;
   queryPermission?(options: { mode: FileAccessMode }): Promise<string>;
   requestPermission?(options: { mode: FileAccessMode }): Promise<string>;
+  isSameEntry?(other: FileHandle): Promise<boolean>;
 }
 
 type FileAccessMode = 'read' | 'readwrite';
@@ -34,13 +35,6 @@ const hasFileAccess = typeof browser.showOpenFilePicker === 'function' && typeof
 
 const MODEL_TYPES = [{ description: 'Модель Idefka', accept: { 'application/json': ['.idef', '.json'] } }];
 const RECENT_LIMIT = 8;
-
-let currentHandle: FileHandle | null = null;
-
-export function setCurrentFile(handle: FileHandle | null) {
-  currentHandle = handle;
-  if (handle) void rememberRecent(handle).catch(() => undefined);
-}
 
 const cancelledByUser = (error: unknown) => (error as { name?: string })?.name === 'AbortError';
 
@@ -111,20 +105,20 @@ export async function openFileDialog(): Promise<OpenedFile | null> {
   });
 }
 
-export async function saveModelFile(content: string, saveAs: boolean, suggestedName: string): Promise<SelectedFile | null> {
+export async function modelSaveTarget(handle: FileHandle | null, suggestedName: string): Promise<SelectedFile | null> {
   const name = `${safeFileName(suggestedName) || 'Модель'}.idef`;
-  if (!hasFileAccess) {
+  if (!hasFileAccess) return { name, handle: null };
+  const target = handle ?? await unlessCancelled(() => browser.showSaveFilePicker!({ suggestedName: name, types: MODEL_TYPES }));
+  return target ? { name: target.name, handle: target } : null;
+}
+
+export async function saveModelFile(content: string, { name, handle }: SelectedFile) {
+  if (!handle) {
     download(name, content, 'application/json');
-    return { name, handle: null };
+    return;
   }
-  return unlessCancelled(async () => {
-    const handle = currentHandle && !saveAs
-      ? currentHandle
-      : await browser.showSaveFilePicker!({ suggestedName: name, types: MODEL_TYPES });
-    if (!(await ensureAccess(handle, 'readwrite'))) throw new Error('браузер не разрешил запись в файл. Сохраните через «Сохранить как…»');
-    await writeTo(handle, content);
-    return { name: handle.name, handle };
-  });
+  if (!(await ensureAccess(handle, 'readwrite'))) throw new Error('браузер не разрешил запись в файл. Сохраните через «Сохранить как…»');
+  await writeTo(handle, content);
 }
 
 export async function exportFile(suggestedName: string, data: string | Uint8Array, extension: string, label: string, mime: string) {
@@ -156,9 +150,15 @@ export function printHtml(html: string) {
   }, 250);
 }
 
-export function onLaunchFile(open: (file: OpenedFile) => void, onError: (error: unknown) => void) {
-  browser.launchQueue?.setConsumer(({ files }) => {
-    if (files?.length) void readHandle(files[0]).then(open, onError);
+export function onLaunchFile(open: (file: OpenedFile) => Promise<void>, onError: (error: unknown) => void) {
+  browser.launchQueue?.setConsumer(async ({ files }) => {
+    for (const handle of files) {
+      try {
+        await open(await readHandle(handle));
+      } catch (error) {
+        onError(error);
+      }
+    }
   });
 }
 
@@ -171,7 +171,7 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-async function rememberRecent(handle: FileHandle) {
+export async function rememberRecent(handle: FileHandle) {
   if (!hasFileAccess) return;
   const database = await openDatabase();
   try {

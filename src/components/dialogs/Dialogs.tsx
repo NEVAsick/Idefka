@@ -1,4 +1,4 @@
-import { setState, useStore, type DialogState } from '../../store';
+import { getDocument, setState, useStore, type DialogState } from '../../store';
 import { Logo } from '../icons';
 import { fileName } from '../TopBar';
 import { AbcDialog } from './AbcDialog';
@@ -125,8 +125,10 @@ function DialogBody({ dialog, close, modelName }: { dialog: DialogState; close: 
 }
 
 export function Dialogs() {
-  const { dialog, filePath, model } = useStore();
+  const state = useStore();
+  const { dialog } = state;
   if (!dialog) return null;
+  const document = dialog.kind === 'unsaved' ? getDocument(dialog.documentId, state) ?? state : state;
 
   const close = () => {
     if (dialog.kind === 'unsaved') dialog.resolve('cancel');
@@ -136,7 +138,7 @@ export function Dialogs() {
   return (
     <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && close()}>
       <div className={'modal' + (dialog.kind === 'abc' ? ' wide' : '')} role="dialog" aria-modal>
-        <DialogBody dialog={dialog} close={close} modelName={fileName(filePath) ?? model.meta.name} />
+        <DialogBody dialog={dialog} close={close} modelName={fileName(document.filePath) ?? document.model.meta.name} />
       </div>
     </div>
   );

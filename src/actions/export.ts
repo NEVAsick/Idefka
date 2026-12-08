@@ -69,8 +69,9 @@ export const exportSvg = () =>
 export const exportPng = (scale = 2) =>
   attempt(async () => {
     const id = getState().diagramId;
+    const name = fileBaseName(id);
     const png = await svgToPng(diagramSvg(id, scale), scale);
-    const saved = await exportFile(fileBaseName(id), png, 'png', 'Изображение PNG', 'image/png');
+    const saved = await exportFile(name, png, 'png', 'Изображение PNG', 'image/png');
     if (saved) toast('Экспортировано в PNG');
   });
 

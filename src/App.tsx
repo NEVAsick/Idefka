@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { getState, hasCodeDrafts, subscribe, toast, useStore } from './store';
+import { getDocuments, getState, hasUnsavedChanges, subscribe, toast, useStore } from './store';
 import { autosave, openLaunchedFile, restoreAutosave } from './actions';
 import { onLaunchFile } from './platform';
 import { handleKeyDown } from './shortcuts';
@@ -26,7 +26,7 @@ async function openRequestedExample(signal: AbortSignal) {
   const url = new URL(location.href);
   if (signal.aborted || url.searchParams.get('example') !== 'idef0-order') return;
 
-  const { documentVersion } = getState();
+  const { documentId } = getState();
   try {
     url.searchParams.delete('example');
     history.replaceState(history.state, '', url);
@@ -34,7 +34,7 @@ async function openRequestedExample(signal: AbortSignal) {
     if (!response.ok) throw new Error(String(response.status));
     const content = await response.text();
     const current = getState();
-    if (signal.aborted || current.documentVersion !== documentVersion || current.dialog) return;
+    if (signal.aborted || current.documentId !== documentId || current.dialog) return;
     await openLaunchedFile({ name: ORDER_EXAMPLE_NAME, content, handle: null });
   } catch {
     if (!signal.aborted) toast('Не удалось загрузить пример «Обработка заказа».');
@@ -47,7 +47,7 @@ function openInitialDocument() {
     restoreAutosave();
     onLaunchFile(file => {
       example.abort();
-      void openLaunchedFile(file);
+      return openLaunchedFile(file);
     }, error => toast('Не удалось прочитать файл: ' + String(error)));
     void openRequestedExample(example.signal);
   }, 0);
@@ -62,7 +62,8 @@ function autosaveOnChanges() {
   let previous = getState();
   const unsubscribe = subscribe(() => {
     const current = getState();
-    if (current.model === previous.model && current.codeDrafts === previous.codeDrafts) return;
+    if (current.model === previous.model && current.codeDrafts === previous.codeDrafts && current.openDiagrams === previous.openDiagrams &&
+      current.inactiveDocuments === previous.inactiveDocuments && current.diagramId === previous.diagramId) return;
     previous = current;
     clearTimeout(timer);
     timer = setTimeout(autosave, AUTOSAVE_DELAY_MS);
@@ -75,8 +76,7 @@ function autosaveOnChanges() {
 
 function warnBeforeLeaving(event: BeforeUnloadEvent) {
   autosave();
-  const state = getState();
-  if (state.dirty || hasCodeDrafts(state)) {
+  if (getDocuments().some(hasUnsavedChanges)) {
     event.preventDefault();
     event.returnValue = '';
   }
@@ -109,7 +109,7 @@ export function App() {
 
   useEffect(applyTheme, [state.theme]);
 
-  const unsaved = state.dirty || hasCodeDrafts(state);
+  const unsaved = hasUnsavedChanges(state);
   const title = `${fileName(state.filePath) ?? state.model.meta.name}${unsaved ? ' •' : ''} — Idefka`;
   useEffect(() => {
     document.title = title;
@@ -121,8 +121,8 @@ export function App() {
         <TopBar />
         <div className={state.inspectorHidden ? 'workspace inspector-hidden' : 'workspace'}>
           <Explorer />
-          <Canvas />
-          <Inspector hidden={state.inspectorHidden} />
+          <Canvas key={`canvas-${state.documentId}`} />
+          <Inspector key={`inspector-${state.documentId}`} hidden={state.inspectorHidden} />
         </div>
         <StatusBar />
       </div>

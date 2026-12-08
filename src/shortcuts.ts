@@ -134,7 +134,7 @@ export function handleKeyDown(event: KeyboardEvent) {
   const fileAction = fileShortcut(event, ctrl);
   if (fileAction) {
     event.preventDefault();
-    if (!dialog || code === 'KeyS') fileAction(event);
+    if (!dialog || (code === 'KeyS' && dialog.kind !== 'unsaved')) fileAction(event);
     return;
   }
 

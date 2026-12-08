@@ -7,6 +7,14 @@ const MAX_DEPTH = 50;
 
 export const isContext = (diagram: Diagram | undefined) => !!diagram && !diagram.parent && diagram.notation === 'idef0';
 
+export function hasNotationContent(model: Model, notation: Notation): boolean {
+  const root = model.diagrams[model.roots[notation]];
+  if (!root) return false;
+  if (root.arrows.length || root.boxes.length > 1) return true;
+  if (notation !== 'idef0') return root.boxes.length > 0;
+  return root.boxes.some(box => box.child || box.kind !== 'activity' || box.name !== 'Основная работа' || box.note.trim());
+}
+
 export function nodeOf(model: Model, diagramId: string): string {
   const diagram = model.diagrams[diagramId];
   if (!diagram) return '?';

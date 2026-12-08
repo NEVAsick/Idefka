@@ -6,6 +6,7 @@ import { openDiagram } from '../actions';
 import { Icon, KindIcon } from './icons';
 import { KINDS, NOTATIONS } from '../model/notation';
 import { DiagramCodePanel } from './DiagramCodePanel';
+import { OpenDiagrams } from './OpenDiagrams';
 
 const MIN_WIDTH = 166;
 const MAX_WIDTH = 680;
@@ -112,7 +113,7 @@ function ArrowList({ model, diagram, sel }: { model: Model; diagram: Diagram; se
 }
 
 export function Explorer() {
-  const { model, diagramId, sel, explorerTab: tab, explorerHidden, documentVersion } = useStore();
+  const { model, diagramId, sel, explorerTab: tab, explorerHidden, documentId } = useStore();
   const [width, setWidth] = useState<number>();
   const dragOffset = useRef(0);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -131,6 +132,7 @@ export function Explorer() {
 
   return (
     <aside className="panel explorer" id="explorer" aria-label="Навигация и код диаграммы" hidden={explorerHidden} style={{ width: panelWidth }}>
+      <OpenDiagrams />
       <div className="tabs">
         <button className={tab === 'tree' ? 'on' : ''} aria-pressed={tab === 'tree'} onClick={() => setState({ explorerTab: 'tree' })}>
           Модель
@@ -151,7 +153,7 @@ export function Explorer() {
         )}
         {tab === 'arrows' && <ArrowList model={model} diagram={diagram} sel={sel} />}
       </div>}
-      <DiagramCodePanel key={documentVersion} visible={tab === 'code' && !explorerHidden} />
+      <DiagramCodePanel key={documentId} visible={tab === 'code' && !explorerHidden} />
       <div className="explorer-resize" role="separator" tabIndex={0} aria-orientation="vertical"
         aria-label="Ширина левой панели" aria-controls="explorer" aria-valuemin={MIN_WIDTH}
         aria-valuemax={MAX_WIDTH} aria-valuenow={Math.round(Math.min(panelWidth, window.innerWidth * 0.48))}

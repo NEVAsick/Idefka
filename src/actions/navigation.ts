@@ -1,27 +1,12 @@
-import { commit, getState, select, setState, toast } from '../store';
+import { commit, diagramForNotation, getState, openDiagram, select, setState, toast } from '../store';
 import type { Notation } from '../model/types';
 import { decompose, deleteItems } from '../model/ops';
-import { KINDS, NOTATIONS } from '../model/notation';
+import { KINDS } from '../model/notation';
 
-export function openDiagram(id: string, selectBox?: string) {
-  const state = getState();
-  const diagram = state.model.diagrams[id];
-  if (!diagram) return;
-  const kinds = NOTATIONS[diagram.notation].kinds;
-  setState({
-    diagramId: id,
-    lastDiagram: { ...state.lastDiagram, [diagram.notation]: id },
-    sel: { boxes: selectBox ? [selectBox] : [], arrows: [] },
-    editing: null,
-    nodeKind: kinds.includes(state.nodeKind) ? state.nodeKind : kinds[0],
-    tool: state.tool === 'node' ? 'select' : state.tool,
-  });
-}
+export { openDiagram };
 
 export function switchNotation(notation: Notation) {
-  const { lastDiagram, model } = getState();
-  const last = lastDiagram[notation];
-  openDiagram(last && model.diagrams[last] ? last : model.roots[notation]);
+  openDiagram(diagramForNotation(getState(), notation));
 }
 
 export function goUp() {
